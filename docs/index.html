@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PadRelay – GameSir G7 Pro over Bluetooth as an Xbox controller on Windows</title>
+<meta name="description" content="Free Windows app: use the GameSir G7 Pro over Bluetooth as an Xbox 360 controller (XInput) in every PC game and in Steam. Button remapping, stick and trigger tuning, per-game profiles, no dongle needed.">
+<meta name="keywords" content="GameSir G7 Pro, G7 Pro Bluetooth PC, GameSir Bluetooth Windows, Xbox controller, XInput, ViGEmBus, HidHide, controller remapping, PadRelay">
+<link rel="canonical" href="https://kevi33.github.io/PadRelay/">
+<link rel="alternate" hreflang="en" href="https://kevi33.github.io/PadRelay/">
+<link rel="alternate" hreflang="de" href="https://kevi33.github.io/PadRelay/de/">
+<link rel="alternate" hreflang="x-default" href="https://kevi33.github.io/PadRelay/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PadRelay">
+<meta property="og:title" content="PadRelay – GameSir G7 Pro over Bluetooth as an Xbox controller">
+<meta property="og:description" content="Free Windows app that turns the GameSir G7 Pro, connected over Bluetooth, into a real Xbox 360 controller for PC games and Steam.">
+<meta property="og:url" content="https://kevi33.github.io/PadRelay/">
+<meta property="og:image" content="https://kevi33.github.io/PadRelay/social-preview.png">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "PadRelay",
+  "operatingSystem": "Windows 10, Windows 11",
+  "applicationCategory": "GameApplication",
+  "description": "Uses the GameSir G7 Pro over Bluetooth as an Xbox 360 (XInput) controller on Windows, with button remapping, stick and trigger tuning and per-game profiles.",
+  "softwareVersion": "0.5.0",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://kevi33.github.io/PadRelay/",
+  "downloadUrl": "https://github.com/Kevi33/PadRelay/releases/latest",
+  "codeRepository": "https://github.com/Kevi33/PadRelay",
+  "image": "https://kevi33.github.io/PadRelay/screenshots/live.png",
+  "inLanguage": ["en", "de"],
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="logo.png" alt="" width="28" height="28">PadRelay</a>
+    <nav>
+      <a class="hide-sm" href="#features">Features</a>
+      <a class="hide-sm" href="#install">Install</a>
+      <a class="hide-sm" href="#faq">FAQ</a>
+      <a href="https://github.com/Kevi33/PadRelay">GitHub</a>
+      <a href="de/" hreflang="de" lang="de">Deutsch</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <h1>Your <span>GameSir G7 Pro</span> over Bluetooth, as an Xbox controller on Windows</h1>
+      <p class="lead">PadRelay is a free app that turns the GameSir G7 Pro, connected over Bluetooth, into a real
+        Xbox&nbsp;360 controller (XInput). Every PC game, Steam and the Xbox Game Bar understand it, with no dongle
+        and no cable.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Kevi33/PadRelay/releases/latest">Download for Windows</a>
+        <a class="btn" href="https://github.com/Kevi33/PadRelay">Source code on GitHub</a>
+        <small>Free &amp; open source (MIT) · Windows 10/11 · English &amp; German</small>
+      </div>
+      <div class="shot"><img src="screenshots/live.png" width="1920" height="1200"
+        alt="PadRelay live view: the G7 Pro shown as a 3D Xbox controller with the buttons, sticks and triggers that games receive"></div>
+    </div>
+  </div>
+
+  <section id="why">
+    <div class="wrap">
+      <h2>Why the G7 Pro needs it</h2>
+      <p>Over Bluetooth the GameSir G7 Pro does not appear as an Xbox controller on a PC. Windows sees a generic
+        “Android” gamepad plus a keyboard and a mouse: most games ignore it, the Xbox button opens your web browser and
+        the Share button presses PrintScreen. PadRelay reads the controller's Bluetooth reports itself, creates a
+        virtual Xbox controller from them and catches the Xbox and Share keys before Windows acts on them.</p>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Features</h2>
+      <div class="grid">
+        <div class="card"><h3>Bluetooth → Xbox 360 (XInput)</h3><p>Through the ViGEmBus driver. Games, Steam and the Game Bar see a normal Xbox controller.</p></div>
+        <div class="card"><h3>Button remapping</h3><p>Any button becomes another button, a trigger, a keyboard key or combination, or a PC action like a Game Bar screenshot or “record that”.</p></div>
+        <div class="card"><h3>Stick &amp; trigger tuning</h3><p>Inner deadzone, full deflection, anti-deadzone, response curve, invert Y, trigger deadzone and hair trigger.</p></div>
+        <div class="card"><h3>Per-game profiles</h3><p>Load automatically when the game is in front. Finds games from Steam, Epic, GOG, Xbox and the Start menu.</p></div>
+        <div class="card"><h3>No double input</h3><p>With HidHide the real controller is hidden from games and Steam, so only the Xbox controller is left.</p></div>
+        <div class="card"><h3>Xbox button &amp; Game Bar</h3><p>The Xbox button opens the Xbox Game Bar instead of your browser; Share single and double press are two separate buttons.</p></div>
+        <div class="card"><h3>Up to 8 controllers</h3><p>Player slots P1–P8. P1–P4 are Xbox controllers, P5–P8 switch to DualShock 4 automatically.</p></div>
+        <div class="card"><h3>Live 3D view</h3><p>See what you press and what the game receives, plus reports per second, jitter and estimated latency.</p></div>
+        <div class="card"><h3>Desktop mouse</h3><p>When no game runs, the right stick moves the mouse, the triggers click and the D-pad scrolls.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screenshots">
+    <div class="wrap">
+      <h2>Screenshots</h2>
+      <div class="gallery">
+        <figure><img src="screenshots/mapping.png" width="1920" height="1200" loading="lazy" alt="Button remapping page"><figcaption>Button remapping per profile</figcaption></figure>
+        <figure><img src="screenshots/tuning.png" width="1920" height="1200" loading="lazy" alt="Stick and trigger tuning page"><figcaption>Stick and trigger tuning with live curves</figcaption></figure>
+        <figure><img src="screenshots/profiles.png" width="1920" height="1200" loading="lazy" alt="Profiles and games page"><figcaption>Profiles that switch with the game</figcaption></figure>
+        <figure><img src="screenshots/controllers.png" width="1920" height="1200" loading="lazy" alt="Controller page with player slots and connection quality"><figcaption>Player slots and connection quality</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install in a few minutes</h2>
+      <ol class="steps">
+        <li>Download <code>PadRelay-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/Kevi33/PadRelay/releases/latest">latest release</a>.</li>
+        <li>Run it. The setup is not code-signed, so SmartScreen may ask: <strong>More info → Run anyway</strong>.</li>
+        <li>Keep <strong>Install the driver for the virtual Xbox controller (ViGEmBus)</strong> ticked; only this step asks for admin rights.</li>
+        <li>Recommended: install <a href="https://github.com/nefarius/HidHide/releases">HidHide</a>, then switch on <em>Hide the real controller from games</em> in PadRelay.</li>
+        <li>Pair the G7 Pro in <strong>Settings → Bluetooth &amp; devices</strong> and start PadRelay. It shows up as P1.</li>
+      </ol>
+      <p>Full guide, updating and uninstalling: <a href="https://github.com/Kevi33/PadRelay#download--installation">README on GitHub</a>.</p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2>FAQ</h2>
+      <details><summary>The GameSir G7 Pro over Bluetooth is not recognised in PC games. What can I do?</summary>
+        <p>Install PadRelay with the ViGEmBus driver and start it. Games then see an Xbox 360 controller instead of the generic Bluetooth gamepad.</p></details>
+      <details><summary>Does it work with Steam?</summary>
+        <p>Yes. Steam sees the virtual Xbox controller. With HidHide enabled it no longer sees the raw Bluetooth gamepad, so nothing is doubled.</p></details>
+      <details><summary>Which controllers are supported?</summary>
+        <p>PadRelay is built and tested for the GameSir G7 Pro over Bluetooth. Other GameSir controllers with the same Bluetooth report layout may work. Xbox and PlayStation controllers are recognised but not bridged, as Windows handles them already.</p></details>
+      <details><summary>Can I see the battery level or use the gyro?</summary>
+        <p>Not over Bluetooth: the G7 Pro's Bluetooth reports only contain sticks, buttons and triggers. Use the dongle or the cable for these.</p></details>
+      <details><summary>Does PadRelay go online?</summary>
+        <p>No. It works entirely on your PC. The keyboard hook only filters the controller's own Xbox and Share keys.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>PadRelay is an independent, open-source hobby project (MIT) and is not affiliated with or endorsed by GameSir,
+      Microsoft or Sony. GameSir, Xbox, PlayStation and DualSense are trademarks of their respective owners.</p>
+    <p><a href="https://github.com/Kevi33/PadRelay">GitHub</a> · <a href="de/" hreflang="de" lang="de">Deutsche Version</a> ·
+      <a href="https://github.com/Kevi33/PadRelay/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></p>
+  </div>
+</footer>
+</body>
+</html>

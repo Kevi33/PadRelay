@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>PadRelay</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="logo.png">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-pad" viewBox="0 0 24 24"><path d="M6.5 8h11a4 4 0 0 1 3.9 3.2l.9 4.6a2.6 2.6 0 0 1-4.6 2.1L16 16H8l-1.7 1.9a2.6 2.6 0 0 1-4.6-2.1l.9-4.6A4 4 0 0 1 6.5 8Z"/><path d="M7.5 11v3M6 12.5h3"/><path d="M15.5 12h.01M17.5 13.5h.01"/></symbol>
+  <symbol id="i-live" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M4 7h11M4 17h7"/><path d="m15 4 3 3-3 3M11 14l3 3-3 3"/><circle cx="19" cy="17" r="2"/></symbol>
+  <symbol id="i-stick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="14" cy="10" r="3"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2"/></symbol>
+  <symbol id="i-prof" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9h17M8 13.5h5M8 16.5h8"/></symbol>
+  <symbol id="i-slots" viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="7" rx="2"/><rect x="13.5" y="4" width="7" height="7" rx="2"/><rect x="3.5" y="14" width="7" height="7" rx="2"/><path d="M17 14.5v6M14 17.5h6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-front" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="4"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="4"/><path d="M8 10v4M16 10v4"/></symbol>
+  <symbol id="i-top" viewBox="0 0 24 24"><path d="M4 15c0-3 2-6 8-6s8 3 8 6"/><path d="M7 9V7M17 9V7"/></symbol>
+  <symbol id="i-pip" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11" width="7" height="6" rx="1.5"/></symbol>
+  <symbol id="i-xray" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-2d" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h3a1.5 1.5 0 0 1 0 3H9.5 11a1.5 1.5 0 0 1 0 3H8M14 9v6h1a3 3 0 0 0 0-6h-1"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true">
+        <defs><filter id="mark-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
+        <rect width="32" height="32" rx="8" fill="#12151c"/>
+        <circle cx="16" cy="16" r="9.25" fill="none" stroke="#3f6fae" stroke-width="1.5"/>
+        <circle cx="19.2" cy="12.8" r="6.5" fill="#8cc2ff" opacity=".3" filter="url(#mark-glow)"/>
+        <circle cx="19.2" cy="12.8" r="4.6" fill="#8cc2ff"/>
+      </svg></div>
+      <div><b>PadRelay</b><small id="ver">Bluetooth → Xbox</small></div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-page="live"><svg class="i"><use href="#i-live"/></svg>Live</button>
+      <button data-page="map"><svg class="i"><use href="#i-map"/></svg>Tasten</button>
+      <button data-page="tune"><svg class="i"><use href="#i-stick"/></svg>Sticks &amp; Trigger</button>
+      <button data-page="prof"><svg class="i"><use href="#i-prof"/></svg>Profile &amp; Spiele</button>
+      <button data-page="dev"><svg class="i"><use href="#i-slots"/></svg>Controller<span class="badge" id="navcount"></span></button>
+      <button data-page="set"><svg class="i"><use href="#i-gear"/></svg>Einstellungen</button>
+    </nav>
+    <div class="side-foot">
+      <div class="status-line"><span class="dot" id="sdot"></span><span id="stext">Warte auf Controller</span></div>
+      <div class="kv">Profil <b id="sprof">–</b><br><span id="sapp">–</span></div>
+      <div class="padhint"><span><span class="kbd">View</span> + <span class="kbd">Menü</span> halten: mit dem Controller bedienen</span></div>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <!-- LIVE -->
+    <section class="page" id="p-live">
+      <div class="head">
+        <div><h1>Live</h1><p>Was du drückst und was Spiele davon bekommen.</p></div>
+        <div class="tools"><select id="live-dev" aria-label="Controller"></select></div>
+      </div>
+      <div class="live">
+        <div class="stage" id="stage-live">
+          <div class="overlay-top">
+            <div class="seg" id="viewseg">
+              <button data-view="front" aria-pressed="true" title="Vorderseite"><svg class="i"><use href="#i-front"/></svg></button>
+              <button data-view="top" title="Oben (Schultertasten)"><svg class="i"><use href="#i-top"/></svg></button>
+              <button data-view="back" title="Rückseite"><svg class="i"><use href="#i-back"/></svg></button>
+            </div>
+            <div class="seg">
+              <button id="t-auto" aria-pressed="true" title="Automatisch drehen: zeigt Schultertasten und Trigger, sobald du sie drückst"><svg class="i"><use href="#i-orbit"/></svg></button>
+              <button id="t-pip" aria-pressed="false" title="Rückseite zusätzlich klein einblenden"><svg class="i"><use href="#i-pip"/></svg></button>
+              <button id="t-xray" aria-pressed="false" title="Röntgen: Gehäuse durchsichtig"><svg class="i"><use href="#i-xray"/></svg></button>
+              <button id="t-lite" aria-pressed="false" title="Leichte 2D-Ansicht"><svg class="i"><use href="#i-2d"/></svg></button>
+            </div>
+          </div>
+          <div class="overlay-bot legend">
+            <span><i style="background:var(--acc)"></i>gedrückt</span>
+            <span><i style="background:var(--orange)"></i>gedrückt, aber umbelegt</span>
+            <span><i style="background:var(--sent)"></i>wird stattdessen gesendet</span>
+            <span class="legend-tip"><span class="kbd">LB</span> + rechter Stick: Modell drehen</span>
+          </div>
+          <div class="toast" id="toast"></div>
+          <div class="empty" id="live-empty"><div><b>Kein Controller verbunden</b><p>Schalte den G7 Pro im Bluetooth-Modus ein. Er erscheint hier automatisch.</p></div></div>
+        </div>
+        <div class="readout">
+          <div class="panel">
+            <h2>Gesendet</h2>
+            <p class="sub" id="live-sub">An den virtuellen Controller</p>
+            <div class="chips" id="live-chips"></div>
+          </div>
+          <div class="panel">
+            <h2>Sticks</h2>
+            <p class="sub">Grau: dein Stick · Blau: nach Tuning</p>
+            <div class="sticks">
+              <div class="stickbox"><canvas id="cv-ls" width="240" height="240"></canvas><small>Links</small></div>
+              <div class="stickbox"><canvas id="cv-rs" width="240" height="240"></canvas><small>Rechts</small></div>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Trigger</h2>
+            <p class="sub">Grau: gedrückt · Blau: gesendet</p>
+            <div class="trig"><b>LT</b><div class="bar"><i class="raw" id="b-lt-raw"></i><i class="out" id="b-lt-out"></i></div><output id="o-lt">0 %</output></div>
+            <div class="trig"><b>RT</b><div class="bar"><i class="raw" id="b-rt-raw"></i><i class="out" id="b-rt-out"></i></div><output id="o-rt">0 %</output></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAPPING -->
+    <section class="page" id="p-map">
+      <div class="head">
+        <div><h1>Tasten</h1><p>Leg fest, was jede Taste an Spiele sendet. Oder gib ihr eine PC-Aktion wie Screenshot.</p></div>
+        <div class="tools"><span class="muted">Profil</span><select class="profsel" aria-label="Profil bearbeiten"></select>
+          <button class="btn" id="map-reset"><svg class="i"><use href="#i-reset"/></svg>Alles auf Standard</button></div>
+      </div>
+      <div class="mapwrap">
+        <div class="panel" id="maplist"></div>
+        <div class="side-3d stack">
+          <div class="mini-stage" id="stage-map"></div>
+          <div class="callout"><svg class="i"><use href="#i-info"/></svg>
+            <p><b>LT und RT</b> lassen sich wie Tasten belegen. Auf eine Taste oder PC-Aktion gelegt, lösen sie ab halbem Weg aus. LT auf RT (und umgekehrt) bleibt stufenlos.</p></div>
+          <div class="callout"><svg class="i"><use href="#i-info"/></svg>
+            <p><b>Share</b> sendet nur ein kurzes Antippen, Halten ist technisch nicht erkennbar. Deshalb gibt es <b>1× drücken</b> und <b>2× schnell drücken</b> als zwei eigene Tasten.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TUNING -->
+    <section class="page" id="p-tune">
+      <div class="head">
+        <div><h1>Sticks &amp; Trigger</h1><p>Feinabstimmung pro Profil. Bewege den Stick, um die Wirkung direkt zu sehen.</p></div>
+        <div class="tools"><span class="muted">Profil</span><select class="profsel" aria-label="Profil bearbeiten"></select></div>
+      </div>
+      <div class="grid2" id="tune-sticks"></div>
+      <div class="grid2" id="tune-trig" style="margin-top:16px"></div>
+    </section>
+
+    <!-- PROFILES -->
+    <section class="page" id="p-prof">
+      <div class="head">
+        <div><h1>Profile &amp; Spiele</h1><p>Jedes Spiel kann sein eigenes Profil bekommen. Es wird automatisch geladen, sobald das Spiel im Vordergrund ist.</p></div>
+      </div>
+      <div class="grid2">
+        <div class="stack">
+          <div class="panel">
+            <h2>Profile</h2>
+            <p class="sub">Das Standardprofil gilt überall, wo kein Spielprofil greift.</p>
+            <div class="list" id="proflist"></div>
+            <hr class="sep">
+            <div class="actions-row">
+              <input type="text" id="prof-name" placeholder="Name für neues Profil" style="flex:1">
+              <button class="btn" id="prof-new"><svg class="i"><use href="#i-plus"/></svg>Neu</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Automatik</h2>
+            <p class="sub" id="auto-now">–</p>
+            <label class="switch"><input type="checkbox" id="sw-auto"><span class="t"><b>Spielprofile automatisch laden</b><span>Wechselt das Profil, wenn ein zugeordnetes Spiel aktiv wird.</span></span></label>
+            <hr class="sep">
+            <label class="switch"><input type="checkbox" id="sw-desk"><span class="t"><b>Desktop-Maus</b><span>Wenn kein Spiel läuft: rechter Stick bewegt die Maus, RT klickt links, LT rechts, Steuerkreuz ↑↓ scrollt.</span></span></label>
+            <div class="slider" style="margin-top:10px"><label for="r-dspeed">Mausgeschwindigkeit</label><output id="o-dspeed"></output><input type="range" id="r-dspeed" min="0.3" max="3" step="0.1"></div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="panel">
+            <div class="panel-head"><div><h2>Spiele und Apps mit eigenem Profil</h2>
+            <p class="sub">Läuft eine davon im Vordergrund, gilt ihr Profil.</p></div>
+            <button class="btn primary sm" id="app-add"><svg class="i"><use href="#i-plus"/></svg>App oder Spiel hinzufügen</button></div>
+            <div class="list" id="gamelist"></div>
+          </div>
+          <div class="panel">
+            <h2>Zuletzt geöffnet</h2>
+            <p class="sub">Starte dein Spiel kurz, dann taucht es hier auf.</p>
+            <div class="list" id="recentlist"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEVICES -->
+    <section class="page" id="p-dev">
+      <div class="head">
+        <div><h1>Controller</h1><p>Spielerplätze, Ausgabe und Verbindungsqualität. P1–P4 werden Xbox-Controller, ab P5 automatisch DualShock 4, weil Windows nur vier Xbox-Controller kennt.</p></div>
+        <div class="tools">
+          <button class="btn" id="dev-auto">Plätze neu verteilen</button>
+          <button class="btn" id="dev-pause"><svg class="i"><use href="#i-pause"/></svg><span>Alle pausieren</span></button>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="callout warn" id="vigem-err" hidden><svg class="i"><use href="#i-warn"/></svg><p></p></div>
+        <div class="panel" id="devlist"></div>
+        <div class="grid2">
+          <div class="panel">
+            <h2>Kabel &amp; Dongle</h2>
+            <p class="sub" id="wired-state">–</p>
+            <label class="switch"><input type="checkbox" id="sw-wired"><span class="t"><b>Bluetooth pausieren, wenn ein GameSir per Kabel oder Dongle steckt</b><span>Verhindert doppelte Eingaben beim Wechsel. Für Koop mit zwei GameSir-Controllern ausschalten.</span></span></label>
+          </div>
+          <div class="panel" id="hh-panel">
+            <h2>Doppelte Controller verhindern</h2>
+            <p class="hh-state"><span class="dot" id="hh-dot"></span><span id="hh-text">–</span></p>
+            <label class="switch"><input type="checkbox" id="sw-hide"><span class="t"><b>Echten Controller vor Spielen verstecken</b><span>Mit HidHide sehen Spiele und Steam nur noch den virtuellen Xbox-Controller. Beim Beenden der Bridge wird er wieder sichtbar.</span></span></label>
+            <p class="note" style="margin-top:10px">Läuft Steam oder ein Spiel schon, erkennt es die Änderung erst nach einem Neustart oder wenn du den Controller kurz aus- und wieder einschaltest. Solange das Verstecken an ist, findet auch GameSir Nexus den Controller nicht.</p>
+            <div class="actions-row" style="margin-top:12px"><button class="btn sm" id="hh-open"><svg class="i"><use href="#i-ext"/></svg>HidHide öffnen</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="p-set">
+      <div class="head"><div><h1>Einstellungen</h1><p>Start, Aufnahme-Aktionen und Darstellung.</p></div></div>
+      <div class="grid2">
+        <div class="stack">
+          <div class="panel">
+            <h2>Start</h2>
+            <p class="sub">Die Bridge läuft unten rechts im Infobereich weiter, wenn du dieses Fenster schließt.</p>
+            <label class="switch"><input type="checkbox" id="sw-autostart"><span class="t"><b>Mit Windows starten</b><span>Startet unsichtbar im Infobereich.</span></span></label>
+          </div>
+          <div class="panel">
+            <h2>Aufnahmen</h2>
+            <p class="sub">Screenshot, Clip und Aufnahme nutzen die Xbox Game Bar von Windows.</p>
+            <p class="note">„Letzte Sekunden speichern“ braucht die Hintergrundaufnahme. Die Länge (z. B. 30 Sekunden oder 1 Minute) stellst du in Windows ein.</p>
+            <div class="actions-row" style="margin-top:12px">
+              <button class="btn" id="cap-settings"><svg class="i"><use href="#i-ext"/></svg>Aufnahme-Einstellungen öffnen</button>
+              <button class="btn ghost" data-act="ACT_SCREENSHOT">Screenshot testen</button>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Xbox-Taste &amp; Game Bar</h2>
+            <p class="note">Die Xbox-Taste öffnet die Game Bar. Zum Schließen drückst du die <b>Xbox-Taste noch einmal</b>. Das klappt immer, auch wenn B dort nichts tut.</p>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="panel">
+            <h2>Darstellung</h2>
+            <p class="sub">Die 3D-Ansicht rechnet nur, wenn sich etwas ändert, und pausiert, sobald das Fenster im Hintergrund ist.</p>
+            <label class="switch"><input type="checkbox" id="sw-lite"><span class="t"><b>Leichte 2D-Ansicht</b><span>Für schwächere PCs. Ohne 3D.</span></span></label>
+            <hr class="sep">
+            <label class="field lang-field"><span translate="no">Sprache · Language</span>
+              <select id="sel-lang" translate="no"><option value="de">Deutsch</option><option value="en">English</option></select>
+              <small class="field-hint">Sprache der Oberfläche und des Tray-Menüs.</small></label>
+          </div>
+          <div class="panel">
+            <h2>Über</h2>
+            <dl class="kvs" id="about"></dl>
+            <div class="actions-row" style="margin-top:14px">
+              <button class="btn" id="open-cfg"><svg class="i"><use href="#i-ext"/></svg>Einstellungsordner</button>
+              <button class="btn danger" id="quit-all"><svg class="i"><use href="#i-power"/></svg>Bridge beenden</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="navhold" id="navhold">Controller-Bedienung …<i></i></div>
+<div class="navmode" id="navmode" role="status"><b>Controller-Bedienung</b>
+  <span class="keys"><span>Steuerkreuz: bewegen</span><span><span class="kbd">A</span> wählen</span><span><span class="kbd">B</span> zurück</span><span><span class="kbd">LB</span><span class="kbd">RB</span> Seite</span><span><span class="kbd">View</span>+<span class="kbd">Menü</span> beenden</span></span></div>
+<div class="gone" id="gone"><div><b>Verbindung zur Bridge getrennt</b><p class="muted">Der Hintergrunddienst wurde beendet. Starte die App neu.</p></div></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
