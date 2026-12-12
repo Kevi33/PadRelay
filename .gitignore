@@ -7,7 +7,6 @@ venv/
 # build output (build_exe.ps1 / build_installer.ps1 write next to the repo folder, these are just in case)
 build/
 dist/
-Installer/
 *.spec
 
 # local-only files (personal settings, machine-specific helper scripts, internal notes)

@@ -9,10 +9,12 @@ import ctypes
 import logging
 import os
 import queue
+import secrets
 import subprocess
 import sys
 import threading
 import time
+from multiprocessing import AuthenticationError
 from multiprocessing.connection import Client, Listener
 
 from . import __version__, actions, config, hidhide, lang, winutil
@@ -20,10 +22,14 @@ from .bridge import Manager
 from .tray import Tray
 
 log = logging.getLogger('g7bridge.service')
-PIPE = r'\\.\pipe\PadRelay'
 QUIT_EVENT = 'Local\\PadRelayQuit'
-AUTHKEY = b'g7-bluetooth-bridge'
 STATE_HZ = 60
+# Every service start picks a random pipe name and key and writes both to a file only this Windows
+# user can read. Clients (window, --pause from Stream Deck) read it there. multiprocessing checks the
+# key in both directions before anything is unpickled, so a foreign pipe server gets nowhere.
+PIPE_PREFIX = '\\\\.\\pipe\\PadRelay-'
+IPC_FILE = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser(r'~\AppData\Local'),
+                        'PadRelay', 'ipc.key')
 # never offered as "game" in the profile list
 SYSTEM_EXES = {'explorer.exe', 'searchhost.exe', 'shellexperiencehost.exe', 'startmenuexperiencehost.exe',
                'applicationframehost.exe', 'lockapp.exe', 'textinputhost.exe', 'gamebar.exe', 'claude.exe',
@@ -55,16 +61,60 @@ def open_window():
     return subprocess.Popen(window_command(), cwd=pkg_parent, creationflags=flags)
 
 
+def _read_ipc():
+    """(pipe, key) the running service published, or None."""
+    try:
+        with open(IPC_FILE, encoding='ascii') as f:
+            data = json.load(f)
+        pipe, key = data['pipe'], bytes.fromhex(data['key'])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    if not isinstance(pipe, str) or not pipe.startswith(PIPE_PREFIX) or len(key) < 32:
+        return None
+    return pipe, key
+
+
+def _publish_ipc():
+    """Open the pipe with a fresh random name and key, then write both to IPC_FILE."""
+    pipe, key = PIPE_PREFIX + secrets.token_hex(16), secrets.token_bytes(32)
+    listener = Listener(pipe, family='AF_PIPE', authkey=key)
+    os.makedirs(os.path.dirname(IPC_FILE), exist_ok=True)
+    tmp = '%s.%d.tmp' % (IPC_FILE, os.getpid())
+    with open(tmp, 'w', encoding='ascii') as f:
+        json.dump({'pipe': pipe, 'key': key.hex()}, f)
+    for _ in range(50):              # a client may be reading the old file right now
+        try:
+            os.replace(tmp, IPC_FILE)
+            break
+        except PermissionError:
+            time.sleep(0.05)
+    else:
+        os.replace(tmp, IPC_FILE)
+    return listener, pipe
+
+
+def _unpublish_ipc(pipe):
+    info = _read_ipc()
+    if info and info[0] == pipe:
+        try:
+            os.remove(IPC_FILE)
+        except OSError:
+            pass
+
+
 def connect(timeout=0.0):
     """Connect to a running service. Returns a Connection or None."""
     end = time.time() + timeout
     while True:
-        try:
-            return Client(PIPE, family='AF_PIPE', authkey=AUTHKEY)
-        except OSError:
-            if time.time() >= end:
-                return None
-            time.sleep(0.2)
+        info = _read_ipc()      # read again on every try: the service may have just (re)started
+        if info:
+            try:
+                return Client(info[0], family='AF_PIPE', authkey=info[1])
+            except (OSError, EOFError, AuthenticationError):
+                pass
+        if time.time() >= end:
+            return None
+        time.sleep(0.2)
 
 
 def already_running():
@@ -111,6 +161,7 @@ class Service:
             hidhide.register_self()
         except Exception:
             log.exception('HidHide registration failed')
+        self._listener, pipe = _publish_ipc()     # before the window starts, so it finds the pipe
         self.manager.start()
         self.tray.start()
         for target, name in ((self._serve, 'ipc'), (self._status_loop, 'status'), (self._sender, 'ipc-send'),
@@ -121,6 +172,7 @@ class Service:
             self.open_window()
         self._hh_event.set()
         self._stop.wait()
+        _unpublish_ipc(pipe)
         if self._hh_we_cloaked:
             hidhide.release()     # without the bridge running, games should see the real controller again
         self.manager.stop()
@@ -399,7 +451,7 @@ class Service:
 
     # ---------- IPC ----------
     def _serve(self):
-        listener = Listener(PIPE, family='AF_PIPE', authkey=AUTHKEY)
+        listener = self._listener
         while not self._stop.is_set():
             try:
                 conn = listener.accept()
