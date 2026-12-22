@@ -1250,7 +1250,7 @@ function makeMock() {
     desktop_speed: 1, pause_on_wired: true, slots: [], devices: {}, ui: { lite: false, lang: window.__lang || '' } };
   const hist = [];
   return {
-    init: async () => ({ cfg, autostart: false, version: '0.5.1', fg: { exe: 'explorer.exe', profile: 'Standard', desktop: false, by_game: false },
+    init: async () => ({ cfg, autostart: false, version: '0.5.2', fg: { exe: 'explorer.exe', profile: 'Standard', desktop: false, by_game: false },
       recent: ['zenlesszonezero.exe', 'steam.exe', 'firefox.exe'], meta: { wired: [], paused_all: false, vigem_error: '', hidhide: { installed: true, active: true } }, config_path: '%APPDATA%\\PadRelay\\config.json' }),
     poll: async () => {
       const t = performance.now() / 1000;

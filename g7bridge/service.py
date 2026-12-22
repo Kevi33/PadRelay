@@ -303,13 +303,11 @@ class Service:
             st = hidhide.apply(paths) if paths else hidhide.state()
             if paths and st['cloaked']:
                 self._hh_we_cloaked = True
-            with self.manager.lock:
-                insts = {(hidhide.instance_for(d.path) or '').lower() for d in self.manager.devices.values() if d.supported}
+            insts = self._our_instances()
             st['ours'] = bool(insts - {''}) and st['cloaked'] and bool(insts & {h.lower() for h in st['hidden']})
         else:
             st = hidhide.state()
-            with self.manager.lock:
-                insts = {(hidhide.instance_for(d.path) or '').lower() for d in self.manager.devices.values() if d.supported}
+            insts = self._our_instances()
             mine = bool(insts & {h.lower() for h in st['hidden']})
             if st['cloaked'] and (self._hh_we_cloaked or mine):
                 st = hidhide.release()
@@ -318,6 +316,13 @@ class Service:
         if st != self.hidhide:
             self.hidhide = st
             self._broadcast(('meta', self._meta()))
+
+    def _our_instances(self):
+        # HidHideCLI takes up to seconds: never run it while holding the manager lock, the controller
+        # readers wait on that lock for every report and the virtual pad would freeze meanwhile
+        with self.manager.lock:
+            paths = [d.path for d in self.manager.devices.values() if d.supported]
+        return {(hidhide.instance_for(p) or '').lower() for p in paths}
 
     def _apply_cfg(self, data):
         cfg = config.normalize(data)

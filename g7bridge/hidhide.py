@@ -85,13 +85,19 @@ def gaming_devices():
     return [d for g in groups for d in g.get('devices', [])]
 
 
+_instances = {}   # hidapi path -> instance path; stays the same while the device exists
+
+
 def instance_for(hid_path):
     """Device instance path HidHide expects, for a hidapi path of ours."""
     p = hid_path.decode(errors='ignore') if isinstance(hid_path, bytes) else hid_path
     p = p.lower()
-    for d in gaming_devices():
-        if d.get('symbolicLink', '').lower() == p:
-            return d.get('deviceInstancePath')
+    if p in _instances:
+        return _instances[p]
+    for d in gaming_devices():     # slow (HidHideCLI): asked once per device, not on every sync
+        if d.get('symbolicLink', '').lower() == p and d.get('deviceInstancePath'):
+            _instances[p] = d['deviceInstancePath']
+            return _instances[p]
     parts = p.split('#')
     if len(parts) >= 3:
         return 'HID\\%s\\%s' % (parts[1].upper(), parts[2].upper())

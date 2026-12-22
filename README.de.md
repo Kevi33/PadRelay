@@ -111,6 +111,12 @@ deiner echten Tastatur funktioniert weiter.
 Per Bluetooth nicht möglich: Jeder Bluetooth-Bericht des G7 Pro enthält nur Sticks, Tasten und Trigger, und Windows
 liefert keinen Akkuwert. Dafür brauchst du den Dongle oder das Kabel.
 
+**Vibriert der Controller?**
+Per Bluetooth nicht. Über Bluetooth meldet der G7 Pro keinen Ausgabekanal für seine Motoren, deshalb lehnt Windows
+jeden Vibrationsbefehl ab (am echten Controller getestet; SDL schaltet die Vibration unter Windows aus demselben Grund
+ab). Wer Vibration möchte, nimmt den Dongle oder das Kabel: Dort ist der Controller ein normaler Xbox-Controller und
+PadRelay hält sich heraus.
+
 **GameSir Nexus findet den Controller nicht.**
 Solange *Echten Controller verstecken* an ist, sieht ihn auch Nexus nicht. Schalte es aus (oder beende PadRelay),
 während du Nexus benutzt.

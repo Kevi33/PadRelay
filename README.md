@@ -109,6 +109,11 @@ keyboard's PrintScreen keeps working.
 Not possible over Bluetooth: each Bluetooth report of the G7 Pro only contains sticks, buttons and triggers, and
 Windows provides no battery value. Use the dongle or the cable for these.
 
+**Does the controller vibrate?**
+Not over Bluetooth. Over Bluetooth the G7 Pro declares no output report for its motors, so Windows refuses every
+rumble command (tested on the real controller; SDL turns rumble off on Windows for the same reason). Use the dongle
+or the cable if you want vibration: there the controller is a regular Xbox controller and PadRelay steps aside.
+
 **GameSir Nexus does not find the controller.**
 While *Hide the real controller* is on, Nexus cannot see it either. Switch it off (or quit PadRelay) while you use Nexus.
 

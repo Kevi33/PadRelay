@@ -30,7 +30,7 @@
   "operatingSystem": "Windows 10, Windows 11",
   "applicationCategory": "GameApplication",
   "description": "Nutzt den GameSir G7 Pro per Bluetooth als Xbox-360-Controller (XInput) unter Windows, mit Tastenbelegung, Stick- und Trigger-Einstellungen und Profilen pro Spiel.",
-  "softwareVersion": "0.5.1",
+  "softwareVersion": "0.5.2",
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://kevi33.github.io/PadRelay/de/",
   "downloadUrl": "https://github.com/Kevi33/PadRelay/releases/latest",
@@ -137,6 +137,8 @@
         <p>PadRelay ist für den GameSir G7 Pro per Bluetooth gebaut und damit getestet. Andere GameSir-Controller mit demselben Bluetooth-Datenformat können funktionieren. Xbox- und PlayStation-Controller werden erkannt, aber nicht umgesetzt, weil Windows sie schon versteht.</p></details>
       <details><summary>Kann ich den Akkustand sehen oder das Gyro nutzen?</summary>
         <p>Per Bluetooth nicht: Die Bluetooth-Berichte des G7 Pro enthalten nur Sticks, Tasten und Trigger. Dafür brauchst du den Dongle oder das Kabel.</p></details>
+      <details><summary>Vibriert der Controller?</summary>
+        <p>Per Bluetooth nicht: Dort meldet der G7 Pro keinen Ausgabekanal für seine Motoren, deshalb lehnt Windows jeden Vibrationsbefehl ab. Mit Dongle oder Kabel vibriert er als normaler Xbox-Controller, und PadRelay hält sich heraus.</p></details>
       <details><summary>Geht PadRelay ins Internet?</summary>
         <p>Nein. Es arbeitet nur auf deinem PC. Der Tastatur-Hook filtert ausschließlich Xbox- und Share-Taste des Controllers.</p></details>
     </div>
