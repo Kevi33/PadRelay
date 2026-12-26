@@ -293,7 +293,10 @@ class Service:
     # ---------- actions ----------
     def _action(self, name):
         if name == 'ACT_OPEN_APP':
-            self.open_window()
+            if winutil.foreground()[1] in self._window_pids:
+                self._broadcast(('toggle_close',))       # already in front: the same button closes it again
+            else:
+                self.open_window()
         elif name == 'ACT_NEXT_PROFILE':
             names = list(self.cfg['profiles'])
             i = names.index(self.manager.profile_name) if self.manager.profile_name in names else -1

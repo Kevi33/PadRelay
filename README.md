@@ -30,7 +30,7 @@ virtual Xbox controller from them, and it catches the Xbox and Share keys before
   DualShock 4 automatically, because Windows supports only four XInput controllers.
 - **Button remapping** per profile. Any button can become another Xbox button, a trigger, a **keyboard key or key
   combination**, or a **PC action**: Game Bar screenshot, save the last seconds (“record that”), start/stop recording,
-  Snipping Tool, open the Game Bar, open an app, next profile, toggle the desktop mouse.
+  Snipping Tool, open the Game Bar, open or close PadRelay, next profile, toggle the desktop mouse.
 - **Second layer**: hold a button of your choice (say L3) and every other button gets an extra function. A short tap still does its normal job.
 - **Turbo and macros**: a button repeats itself while held, or plays a sequence you record on the controller.
   Some online games count this as cheating and may ban you for it, so keep it to single-player.
@@ -44,7 +44,7 @@ virtual Xbox controller from them, and it catches the Xbox and Share keys before
 - **Share profiles** as a file, and start from templates for shooters, racing and football games.
 - **Popup in games** when the profile changes, a controller connects or disconnects, or PadRelay is paused
   (windowed and borderless; exclusive fullscreen does not allow it).
-- **Desktop mouse**: when no game is running, the right stick moves the mouse, RT left-clicks, LT right-clicks and the D-pad scrolls.
+- **Desktop mouse**: when no game is running, the right stick moves the mouse, RT left-clicks, LT right-clicks and the left stick scrolls. B goes back, X goes forward. Sticks and triggers can be swapped.
 - **No double input**: with [HidHide](https://github.com/nefarius/HidHide) the real controller is hidden from games and Steam.
 - **Xbox button opens the Xbox Game Bar**, and pressing it again closes it.
 - **Live view** with a 3D model (Xbox, Xbox Elite or DualSense look) or a lightweight 2D view: accent color = pressed,

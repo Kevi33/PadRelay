@@ -33,7 +33,7 @@ const NAME = {
   LEFT: 'Steuerkreuz links', RIGHT: 'Steuerkreuz rechts', SHARE: 'Share 1×', SHARE2: 'Share 2×',
   LT: 'LT', RT: 'RT', NONE: '– nichts –',
   ACT_SCREENSHOT: 'Screenshot', ACT_RECORD_THAT: 'Letzte Sekunden speichern', ACT_RECORD: 'Aufnahme starten/stoppen',
-  ACT_SNIP: 'Bildschirmausschnitt', ACT_GAMEBAR: 'Game Bar öffnen', ACT_OPEN_APP: 'Diese App öffnen',
+  ACT_SNIP: 'Bildschirmausschnitt', ACT_GAMEBAR: 'Game Bar öffnen', ACT_OPEN_APP: 'Diese App öffnen/schließen',
   ACT_NEXT_PROFILE: 'Nächstes Profil', ACT_TOGGLE_DESKTOP: 'Desktop-Maus an/aus', SHIFT: 'Ebene 2',
 };
 const SHIFT_KEYS = ['LS', 'RS', 'LB', 'RB', 'VIEW', 'MENU', 'A', 'B', 'X', 'Y', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
@@ -91,9 +91,9 @@ const S = {
   version: '', configPath: '', page: 'live', devKey: null, edit: null, layer: 1,
 };
 
-function send(msg) { if (api) api.send(msg); }
+function send(msg) { return api ? api.send(msg) : undefined; }
 let cfgTimer = 0;
-function sendCfg() { clearTimeout(cfgTimer); cfgTimer = setTimeout(() => send(['cfg', S.cfg]), 120); }
+function sendCfg() { clearTimeout(cfgTimer); cfgTimer = setTimeout(() => { cfgTimer = 0; send(['cfg', S.cfg]); }, 120); }
 
 // ---------------- 3D ----------------
 let scene = null, scene3dFailed = false;
@@ -885,6 +885,12 @@ function renderProf() {
   }) : [h('p', { class: 'note' }, 'Noch nichts erkannt.')]));
   $('#sw-auto').checked = S.cfg.auto_profile;
   $('#sw-desk').checked = S.cfg.desktop_mode;
+  $('#desk-opts').classList.toggle('off', !S.cfg.desktop_mode);
+  for (const e of $$('#desk-opts input')) e.disabled = !S.cfg.desktop_mode;
+  const ss = !!S.cfg.desktop_swap_sticks, st = !!S.cfg.desktop_swap_triggers;
+  $('#sw-dsticks').checked = ss; $('#sw-dtrig').checked = st;
+  $('#t-dsticks').textContent = ss ? 'Linker Stick bewegt die Maus, rechter scrollt.' : 'Rechter Stick bewegt die Maus, linker scrollt.';
+  $('#t-dtrig').textContent = st ? 'LT klickt links, RT klickt rechts.' : 'RT klickt links, LT klickt rechts.';
   const sp = $('#r-dspeed'); sp.value = S.cfg.desktop_speed; $('#o-dspeed').textContent = (+S.cfg.desktop_speed).toFixed(1) + '×';
   sp.style.setProperty('--p', ((sp.value - 0.3) / 2.7 * 100) + '%');
   $('#auto-now').textContent = `Jetzt aktiv: ${S.fg.profile || S.cfg.active_profile}` + (S.fg.by_game ? ` (wegen ${S.fg.exe})` : S.fg.desktop ? ' · Desktop-Maus an' : '');
@@ -1041,7 +1047,9 @@ function openImport(name, p) {
   $('.modal .btn.primary').focus();
 }
 $('#sw-auto').addEventListener('change', e => { S.cfg.auto_profile = e.target.checked; sendCfg(); });
-$('#sw-desk').addEventListener('change', e => { S.cfg.desktop_mode = e.target.checked; sendCfg(); });
+$('#sw-desk').addEventListener('change', e => { S.cfg.desktop_mode = e.target.checked; sendCfg(); renderProf(); });
+$('#sw-dsticks').addEventListener('change', e => { S.cfg.desktop_swap_sticks = e.target.checked; sendCfg(); renderProf(); });
+$('#sw-dtrig').addEventListener('change', e => { S.cfg.desktop_swap_triggers = e.target.checked; sendCfg(); renderProf(); });
 $('#r-dspeed').addEventListener('input', e => { S.cfg.desktop_speed = +e.target.value; $('#o-dspeed').textContent = (+e.target.value).toFixed(1) + '×';
   e.target.style.setProperty('--p', ((e.target.value - 0.3) / 2.7 * 100) + '%'); sendCfg(); });
 
@@ -1540,6 +1548,12 @@ function onHello(hello) {
   $('#t-auto').setAttribute('aria-pressed', S.cfg.ui.auto_focus !== false);
   show('live');
 }
+// the "open this app" button was pressed while the window is in front
+async function closeByButton() {
+  if (modal?.frame) return;              // recording a macro: the press belongs to the recording
+  if (cfgTimer) { clearTimeout(cfgTimer); await send(['cfg', S.cfg]); }      // a change made just now must not get lost
+  api?.close?.();
+}
 function onEvent(ev) {
   const [kind, a, b] = ev;
   if (kind === 'cfg') { S.cfg = a; applyLang(); applyTheme(); if (!S.cfg.profiles[S.edit]) S.edit = S.cfg.active_profile; rerender(); }
@@ -1549,6 +1563,7 @@ function onEvent(ev) {
   else if (kind === 'paused_all') { S.meta.paused_all = a; if (S.page === 'dev') renderDev(); }
   else if (kind === 'apps') { S.apps = a; S.appsScanning = !!b; appModal?.render(); if (S.page === 'prof') renderProf(); }
   else if (kind === 'toast') toast(a);
+  else if (kind === 'toggle_close') closeByButton();
   else if (kind === 'gone') $('#gone').classList.add('on');
 }
 function applyLang() {
@@ -1605,7 +1620,7 @@ function makeMock() {
     desktop_speed: 1, pause_on_wired: true, slots: [], devices: {}, ui: { lite: false, theme: 'graphit', lang: window.__lang || '' } };
   const hist = [];
   return {
-    init: async () => ({ cfg, autostart: false, version: '0.6.0', fg: { exe: 'explorer.exe', profile: 'Standard', desktop: false, by_game: false },
+    init: async () => ({ cfg, autostart: false, version: '0.6.1', fg: { exe: 'explorer.exe', profile: 'Standard', desktop: false, by_game: false },
       recent: ['zenlesszonezero.exe', 'steam.exe', 'firefox.exe'], meta: { wired: [], paused_all: false, vigem_error: '', hidhide: { installed: true, active: true } }, config_path: '%APPDATA%\\PadRelay\\config.json' }),
     poll: async () => {
       const t = performance.now() / 1000;

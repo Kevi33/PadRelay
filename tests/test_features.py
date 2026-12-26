@@ -5,8 +5,11 @@ import copy
 import json
 import os
 import sys
+import threading
 import time
+import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -201,6 +204,63 @@ class Updates(unittest.TestCase):
         self.assertEqual(updates.parse_tag('v1.2.3'), '1.2.3')
         for bad in ('', None, 'v1.2.3; calc.exe', '../x'):
             self.assertEqual(updates.parse_tag(bad), '')
+
+
+class DesktopScroll(unittest.TestCase):
+    def run_loop(self, ly, buttons=(), seconds=0.4, cfg=None, only_wheel=True, held=(), **pad):
+        m = bridge.Manager.__new__(bridge.Manager)
+        m.lock, m._stop, m.cfg = threading.RLock(), threading.Event(), cfg or {}
+        m.desktop_active, m.overlay_until = True, 0
+        d = types.SimpleNamespace(connected=True, out={'rx': pad.get('rx', 0.0), 'ry': pad.get('ry', 0.0), 'lx': pad.get('lx', 0.0), 'ly': ly},
+                                  state=types.SimpleNamespace(lt=0, rt=0, buttons=set(held)))
+        m.devices = {'a': d}
+        sent = []
+        with mock.patch.object(bridge.winutil, 'mouse', lambda f, dx=0, dy=0, data=0: sent.append((f, data or dx or dy))):
+            # pressed a moment later: what is already held when the desktop mouse takes over does not count
+            threading.Timer(0.1, lambda: setattr(d, 'state', types.SimpleNamespace(
+                lt=pad.get('lt', 0), rt=pad.get('rt', 0), buttons=set(buttons)))).start()
+            threading.Timer(seconds, m._stop.set).start()
+            m._mouse_loop()
+        if not only_wheel:
+            return sent
+        self.assertTrue(all(f == bridge.winutil.MOUSEEVENTF_WHEEL for f, _ in sent))
+        return sum(x for _, x in sent)
+
+    def test_left_stick_scrolls_both_ways_dpad_does_not(self):
+        self.assertGreater(self.run_loop(1.0), 400)
+        self.assertLess(self.run_loop(-1.0), -400)
+        self.assertEqual(self.run_loop(0.1), 0)
+        self.assertEqual(self.run_loop(0.0, {'UP'}), 0)
+
+    def test_swapped_sticks(self):
+        w, cfg = bridge.winutil, {'desktop_swap_sticks': True}
+        sent = self.run_loop(0.0, cfg=cfg, only_wheel=False, lx=1.0)
+        self.assertEqual({f for f, _ in sent}, {w.MOUSEEVENTF_MOVE})
+        self.assertGreater(sum(x for _, x in sent), 0)
+        sent = self.run_loop(0.0, cfg=cfg, only_wheel=False, ry=-1.0)
+        self.assertEqual({f for f, _ in sent}, {w.MOUSEEVENTF_WHEEL})
+        self.assertLess(sum(x for _, x in sent), 0)
+
+    def test_swapped_triggers(self):
+        w = bridge.winutil
+        for swap, pad, want in ((False, {'rt': 255}, w.MOUSEEVENTF_LEFTDOWN), (False, {'lt': 255}, w.MOUSEEVENTF_RIGHTDOWN),
+                                (True, {'rt': 255}, w.MOUSEEVENTF_RIGHTDOWN), (True, {'lt': 255}, w.MOUSEEVENTF_LEFTDOWN)):
+            sent = self.run_loop(0.0, seconds=0.2, cfg={'desktop_swap_triggers': swap}, only_wheel=False, **pad)
+            self.assertEqual([f for f, _ in sent], [want], (swap, pad))
+
+    def test_b_goes_back_x_goes_forward(self):
+        w = bridge.winutil
+        self.assertEqual(self.run_loop(0.0, {'B'}, 0.2, only_wheel=False), [(w.MOUSEEVENTF_XDOWN, w.XBUTTON_BACK)])
+        self.assertEqual(self.run_loop(0.0, {'X'}, 0.2, only_wheel=False), [(w.MOUSEEVENTF_XDOWN, w.XBUTTON_FORWARD)])
+
+    def test_button_held_from_before_is_ignored(self):
+        self.assertEqual(self.run_loop(0.0, {'B'}, 0.2, only_wheel=False, held={'B'}), [])
+
+    def test_more_tilt_is_faster(self):
+        v = [bridge.scroll_speed(y) for y in (0.1, 0.3, 0.6, 1.0)]
+        self.assertEqual(v, sorted(v))
+        self.assertEqual((v[0], v[-1]), (0.0, 2400.0))
+        self.assertEqual(bridge.scroll_speed(-0.6), -bridge.scroll_speed(0.6))
 
 
 if __name__ == '__main__':

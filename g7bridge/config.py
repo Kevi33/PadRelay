@@ -39,8 +39,10 @@ DEFAULTS = {
     'games': {},                      # 'game.exe' -> profile name
     'game_names': {},                 # 'game.exe' -> display name (from the app list)
     'auto_profile': True,
-    'desktop_mode': False,            # right stick = mouse when no game is in front
+    'desktop_mode': False,            # right stick = mouse, left stick = wheel when no game is in front
     'desktop_speed': 1.0,
+    'desktop_swap_sticks': False,     # left stick = mouse, right stick = wheel
+    'desktop_swap_triggers': False,   # LT = left click, RT = right click
     'pause_on_wired': True,
     'hide_original': True,            # HidHide: hide the real Bluetooth gamepad from games while the bridge runs           # pause the virtual pad while a GameSir is on cable/dongle
     'slots': [],                      # device keys in player order (P1, P2, ...)
@@ -176,7 +178,8 @@ def normalize(data):
     if given.get('pos') in OVERLAY_POS:
         ov['pos'] = given['pos']
     cfg['overlay'] = ov
-    cfg['check_updates'] = cfg.get('check_updates') is True
+    for k in ('check_updates', 'desktop_swap_sticks', 'desktop_swap_triggers'):
+        cfg[k] = cfg.get(k) is True
     if not isinstance(cfg.get('devices'), dict):
         cfg['devices'] = {}
     if not isinstance(cfg.get('games'), dict):

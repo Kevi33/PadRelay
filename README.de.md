@@ -30,7 +30,7 @@ virtuellen Xbox-Controller und fängt Xbox- und Share-Taste ab, bevor Windows da
   auf DualShock 4 um, weil Windows nur vier XInput-Controller kennt.
 - **Tastenbelegung** pro Profil. Jede Taste kann eine andere Xbox-Taste, ein Trigger, eine **Tastaturtaste oder
   Tastenkombination** oder eine **PC-Aktion** werden: Screenshot über die Game Bar, letzte Sekunden speichern,
-  Aufnahme starten/stoppen, Snipping Tool, Game Bar öffnen, App öffnen, nächstes Profil, Desktop-Maus an/aus.
+  Aufnahme starten/stoppen, Snipping Tool, Game Bar öffnen, App öffnen/schließen, nächstes Profil, Desktop-Maus an/aus.
 - **Zweite Ebene**: Halte eine Taste deiner Wahl (zum Beispiel L3), und jede andere Taste bekommt eine zusätzliche
   Funktion. Kurz antippen löst weiter die normale Funktion aus.
 - **Turbo und Makros**: Eine Taste wiederholt sich beim Halten oder spielt eine Folge ab, die du am Controller aufnimmst.
@@ -45,7 +45,7 @@ virtuellen Xbox-Controller und fängt Xbox- und Share-Taste ab, bevor Windows da
 - **Profile teilen** als Datei, dazu Vorlagen für Shooter, Rennspiele und Fußball.
 - **Einblendung im Spiel**, wenn das Profil wechselt, ein Controller sich verbindet oder trennt oder PadRelay pausiert
   (im Fenster- und im randlosen Modus; exklusives Vollbild lässt das nicht zu).
-- **Desktop-Maus**: Läuft kein Spiel, bewegt der rechte Stick die Maus, RT ist Linksklick, LT Rechtsklick, das Steuerkreuz scrollt.
+- **Desktop-Maus**: Läuft kein Spiel, bewegt der rechte Stick die Maus, RT ist Linksklick, LT Rechtsklick, der linke Stick scrollt. B geht zurück, X geht vor. Sticks und Trigger lassen sich tauschen.
 - **Keine doppelten Eingaben**: Mit [HidHide](https://github.com/nefarius/HidHide) wird der echte Controller vor Spielen und Steam versteckt.
 - **Xbox-Taste öffnet die Xbox Game Bar**, nochmal drücken schließt sie.
 - **Live-Ansicht** mit 3D-Modell (Xbox-, Xbox-Elite- oder DualSense-Optik) oder schlanker 2D-Ansicht: Themenfarbe = gedrückt,

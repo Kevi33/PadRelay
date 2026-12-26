@@ -24,6 +24,20 @@ def make_service():
     return s
 
 
+class OpenAppButton(unittest.TestCase):
+    def test_opens_and_closes(self):
+        s, opened = make_service(), []
+        s._window_pids, s.open_window = {42}, lambda: opened.append(1)
+        for pid, sent, n in ((7, [], 1), (42, [('toggle_close',)], 1)):
+            with mock.patch.object(service.winutil, 'foreground', lambda pid=pid: ('x.exe', pid, False)):
+                s._action('ACT_OPEN_APP')
+            self.assertEqual((s.sent, len(opened)), (sent, n))
+
+    def test_swap_settings_are_real_booleans(self):
+        self.assertFalse(config.normalize({'version': 2, 'desktop_swap_sticks': 'ja'})['desktop_swap_sticks'])
+        self.assertTrue(config.normalize({'version': 2, 'desktop_swap_triggers': True})['desktop_swap_triggers'])
+
+
 class Popup(unittest.TestCase):
     def setUp(self):
         lang.set_lang('de')

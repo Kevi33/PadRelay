@@ -1,7 +1,7 @@
 ; PadRelay setup (Inno Setup 6). Built by build_installer.ps1 from the PyInstaller folder ..\build\dist\PadRelay (next to the repo folder).
 #define AppName "PadRelay"
 #ifndef AppVersion
-  #define AppVersion "0.6.0"
+  #define AppVersion "0.6.1"
 #endif
 #ifndef SrcDir
   #define SrcDir "..\..\build\dist\PadRelay"

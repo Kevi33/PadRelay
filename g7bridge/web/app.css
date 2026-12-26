@@ -56,7 +56,7 @@ body {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 10px; border: 3px solid var(--bg); }
-::-webkit-scrollbar-thumb:hover { background: #465060; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--line-2) 80%, var(--text)); }
 button, select, input { font: inherit; color: inherit; }
 .mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7;
@@ -107,7 +107,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .panel h2 { margin: 0 0 4px; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
 .panel h2 + .sub { margin: 0 0 14px; color: var(--text-3); font-size: 13px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.stack { display: grid; gap: 16px; align-content: start; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 .muted { color: var(--text-3); }
 .note { color: var(--text-2); font-size: 13px; line-height: 1.55; margin: 0; }
 .note b { color: var(--text); font-weight: 600; }
@@ -121,7 +121,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap;
   transition: background .15s, border-color .15s, transform .15s var(--ease);
 }
-.btn:hover { background: var(--surface-3); border-color: #3d4554; }
+.btn:hover { background: var(--surface-3); border-color: color-mix(in srgb, var(--line-2) 85%, var(--text)); }
 .btn:active { transform: translateY(1px); }
 .btn.primary { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
 .btn.primary:hover { background: color-mix(in srgb, var(--acc) 80%, white); }
@@ -144,7 +144,7 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a7afbd' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 10px center;
 }
-select:hover { border-color: #3d4554; }
+select:hover { border-color: color-mix(in srgb, var(--line-2) 85%, var(--text)); }
 select option, select optgroup { background: var(--surface-2); color: var(--text); }
 input[type=text], input[type=number] { height: 34px; padding: 0 11px; border-radius: var(--r-ctl); border: 1px solid var(--line-2);
   background: var(--bg); color: var(--text); font-size: 13px; caret-color: var(--acc); user-select: text; }
@@ -189,7 +189,7 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height:
 .stage .legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .stage .pip-label { position: absolute; right: 22px; bottom: 22px; font-size: 11px; color: var(--text-3); pointer-events: none; }
 .stage .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; pointer-events: none; }
-.stage .empty div { max-width: 340px; padding: 18px 20px; border-radius: var(--r-panel); background: rgba(10,12,16,.78);
+.stage .empty div { max-width: 340px; padding: 18px 20px; border-radius: var(--r-panel); background: color-mix(in srgb, var(--bg) 78%, transparent);
   border: 1px solid var(--line); }
 .stage .empty b { display: block; font-size: 15px; margin-bottom: 4px; }
 .stage .empty p { margin: 0; color: var(--text-2); font-size: 13px; }
@@ -242,7 +242,7 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height:
 .maprow .reset.on { visibility: visible; }
 .side-3d { position: sticky; top: 0; }
 .mini-stage { height: 300px; border-radius: var(--r-panel); border: 1px solid var(--line); overflow: hidden; background: var(--studio);
-  background: radial-gradient(120% 90% at 50% 35%, #161b24 0%, #0b0d12 70%); position: relative; }
+  background: radial-gradient(120% 90% at 50% 35%, var(--surface-2) 0%, var(--bg) 70%); position: relative; }
 .mini-stage canvas { width: 100%; height: 100%; display: block; }
 
 /* ---------- tuning ---------- */
@@ -299,13 +299,13 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 16px; height:
 .kvs { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px; }
 .kvs dt { color: var(--text-3); }
 .kvs dd { margin: 0; }
-.gone { position: fixed; inset: 0; display: none; place-items: center; background: rgba(10,12,16,.86); z-index: 50; text-align: center; }
+.gone { position: fixed; inset: 0; display: none; place-items: center; background: color-mix(in srgb, var(--bg) 86%, transparent); z-index: 50; text-align: center; }
 .gone.on { display: grid; }
 
 /* ---------- controller navigation mode ---------- */
 /* docked under the content (never on top of it): the page gets matching room at the bottom */
 .navmode { position: fixed; bottom: 0; left: 232px; right: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
-  gap: 14px; min-height: 44px; padding: 8px 18px; background: rgba(17,20,26,.97); border-top: 1px solid color-mix(in srgb, var(--acc) 40%, transparent);
+  gap: 14px; min-height: 44px; padding: 8px 18px; background: var(--surface); border-top: 1px solid color-mix(in srgb, var(--acc) 40%, transparent);
   box-shadow: 0 -8px 24px rgba(0,0,0,.35); font-size: 12.5px; color: var(--text-2);
   transform: translateY(100%); opacity: 0; pointer-events: none; transition: opacity .25s var(--ease), transform .25s var(--ease); }
 .padnav .main { padding-bottom: 52px; scroll-padding-bottom: 64px; }
@@ -493,6 +493,9 @@ button.slotbadge:hover { transform: translateY(-1px); box-shadow: 0 0 0 2px var(
 /* ---------- small windows (minimum is 1040 px wide) ---------- */
 #p-test .grid2 > *, #p-prof .grid2 > *, #p-tune .grid2 > * { min-width: 0; }
 #macrolist > .note { margin-top: 10px; }
+@media (max-width: 1420px) {
+  #p-prof .grid2 { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1240px) {
   .mapwrap { grid-template-columns: minmax(0, 1fr) 280px; }
   .maprow { grid-template-columns: 34px minmax(0, 1fr) 176px 30px 30px; gap: 8px; }

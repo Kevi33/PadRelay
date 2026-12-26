@@ -230,7 +230,11 @@
             <p class="sub" id="auto-now">–</p>
             <label class="switch"><input type="checkbox" id="sw-auto"><span class="t"><b>Spielprofile automatisch laden</b><span>Wechselt das Profil, wenn ein zugeordnetes Spiel aktiv wird.</span></span></label>
             <hr class="sep">
-            <label class="switch"><input type="checkbox" id="sw-desk"><span class="t"><b>Desktop-Maus</b><span>Wenn kein Spiel läuft: rechter Stick bewegt die Maus, RT klickt links, LT rechts, Steuerkreuz ↑↓ scrollt.</span></span></label>
+            <label class="switch"><input type="checkbox" id="sw-desk"><span class="t"><b>Desktop-Maus</b><span>Wenn kein Spiel läuft, bedienst du mit dem Controller die Maus. B geht zurück, X geht vor.</span></span></label>
+            <div class="ov-more" id="desk-opts">
+              <label class="switch"><input type="checkbox" id="sw-dsticks"><span class="t"><b>Sticks tauschen</b><span id="t-dsticks"></span></span></label>
+              <label class="switch"><input type="checkbox" id="sw-dtrig"><span class="t"><b>LT und RT tauschen</b><span id="t-dtrig"></span></span></label>
+            </div>
             <div class="slider" style="margin-top:10px"><label for="r-dspeed">Mausgeschwindigkeit</label><output id="o-dspeed"></output><input type="range" id="r-dspeed" min="0.3" max="3" step="0.1"></div>
           </div>
         </div>

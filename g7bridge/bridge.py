@@ -92,6 +92,22 @@ class VirtualPad:
         del self.pad   # removes the virtual controller from Windows
 
 
+SCROLL_STEP = 30         # wheel units per event (120 = one notch of a real wheel): small steps scroll smoothly
+
+
+def scroll_speed(y):
+    """Desktop mouse: scroll stick (-1..1) -> wheel units per second. A little tilt scrolls slowly, full tilt fast."""
+    m = (min(1.0, abs(y)) - 0.15) / 0.85         # ignore the slight up/down of a stick pushed sideways
+    return 0.0 if m <= 0 else (2400.0 if y > 0 else -2400.0) * m ** 1.8
+
+
+# desktop mouse: name -> (down, up, data) for winutil.mouse
+MOUSE_BUTTONS = {'left': (winutil.MOUSEEVENTF_LEFTDOWN, winutil.MOUSEEVENTF_LEFTUP, 0),
+                 'right': (winutil.MOUSEEVENTF_RIGHTDOWN, winutil.MOUSEEVENTF_RIGHTUP, 0),
+                 'back': (winutil.MOUSEEVENTF_XDOWN, winutil.MOUSEEVENTF_XUP, winutil.XBUTTON_BACK),
+                 'forward': (winutil.MOUSEEVENTF_XDOWN, winutil.MOUSEEVENTF_XUP, winutil.XBUTTON_FORWARD)}
+
+
 def macro_keys(steps, t):
     """What a macro presses `t` seconds after its start: a list of targets, or None once it is over."""
     ms = t * 1000.0
@@ -365,7 +381,9 @@ class Device:
         # so trying buttons in the app does not take screenshots or open the Game Bar
         test = self.m.test_mode
         acts = {t for t in targets if t.startswith('ACT_')} if self.connected else set()
-        new, self._actions = (set() if test else acts - self._actions), acts
+        new, self._actions = acts - self._actions, acts
+        if test:
+            new &= {'ACT_OPEN_APP'}         # the button that opened the window also closes it
         for a in new:
             threading.Thread(target=self.m.on_action, args=(a,), daemon=True).start()
         # keyboard keys / combinations: held as long as the button is held (not in test mode)
@@ -661,46 +679,58 @@ class Manager:
 
     # ---------- desktop mouse ----------
     def _mouse_loop(self):
-        prev = {'lt': False, 'rt': False}
-        scroll_t = 0.0
-        acc_x = acc_y = 0.0
+        prev = set()         # mouse buttons held down right now
+        stale = None         # held since before the desktop mouse took over: ignored until released, so the B
+                             # that closed the Game Bar does not also go back a page
+        acc_x = acc_y = scroll = 0.0
+        last = time.monotonic()
         while not self._stop.wait(0.008):
-            if not self.desktop_active or time.monotonic() < self.overlay_until:
-                for k in ('lt', 'rt'):
-                    if prev[k]:
-                        winutil.mouse(winutil.MOUSEEVENTF_LEFTUP if k == 'rt' else winutil.MOUSEEVENTF_RIGHTUP)
-                        prev[k] = False
-                continue
             with self.lock:
                 devs = [d for d in self.devices.values() if d.connected]
-                if not devs:
-                    continue
+            if not devs or not self.desktop_active or time.monotonic() < self.overlay_until:
+                for k in prev:
+                    winutil.mouse(MOUSE_BUTTONS[k][1], data=MOUSE_BUTTONS[k][2])
+                prev, stale = set(), None
+                last = time.monotonic()
+                continue
+            with self.lock:
                 speed = float(self.cfg.get('desktop_speed', 1.0))
-                rx = sum(d.out['rx'] for d in devs)
-                ry = sum(d.out['ry'] for d in devs)
-                lt = max(d.state.lt for d in devs) > 128
-                rt = max(d.state.rt for d in devs) > 128
-                up = any('UP' in d.state.buttons for d in devs)
-                down = any('DOWN' in d.state.buttons for d in devs)
-            m = (rx * rx + ry * ry) ** 0.5
+                # normally: right stick = pointer, left stick = wheel, RT = left click, LT = right click,
+                # B = back, X = forward (like the side buttons of a mouse)
+                ptr, whl = ('l', 'r') if self.cfg.get('desktop_swap_sticks') else ('r', 'l')
+                px = sum(d.out[ptr + 'x'] for d in devs)
+                py = sum(d.out[ptr + 'y'] for d in devs)
+                wheel = max((d.out[whl + 'y'] for d in devs), key=abs)
+                right = max(d.state.lt for d in devs) > 128
+                left = max(d.state.rt for d in devs) > 128
+                if self.cfg.get('desktop_swap_triggers'):
+                    left, right = right, left
+                back = any('B' in d.state.buttons for d in devs)
+                forward = any('X' in d.state.buttons for d in devs)
+            m = (px * px + py * py) ** 0.5
             if m > 0:
                 v = 22.0 * speed * (m ** 1.6) / m
-                acc_x += rx * v
-                acc_y += -ry * v
+                acc_x += px * v
+                acc_y += -py * v
                 dx, dy = int(acc_x), int(acc_y)
                 if dx or dy:
                     acc_x -= dx
                     acc_y -= dy
                     winutil.mouse(winutil.MOUSEEVENTF_MOVE, dx, dy)
-            for k, on, down_f, up_f in (('rt', rt, winutil.MOUSEEVENTF_LEFTDOWN, winutil.MOUSEEVENTF_LEFTUP),
-                                        ('lt', lt, winutil.MOUSEEVENTF_RIGHTDOWN, winutil.MOUSEEVENTF_RIGHTUP)):
-                if on != prev[k]:
-                    prev[k] = on
-                    winutil.mouse(down_f if on else up_f)
+            held = {k for k, on in (('left', left), ('right', right), ('back', back), ('forward', forward)) if on}
+            stale = held if stale is None else stale & held
+            held = held - stale
+            for k in prev ^ held:
+                winutil.mouse(MOUSE_BUTTONS[k][0 if k in held else 1], data=MOUSE_BUTTONS[k][2])
+            prev = held
             now = time.monotonic()
-            if (up or down) and now - scroll_t > 0.06:
-                scroll_t = now
-                winutil.mouse(winutil.MOUSEEVENTF_WHEEL, data=60 if up else -60)
+            speed_y = scroll_speed(wheel)
+            scroll = scroll + speed_y * min(now - last, 0.05) if speed_y else 0.0
+            last = now
+            steps = int(scroll / SCROLL_STEP)
+            if steps:
+                scroll -= steps * SCROLL_STEP
+                winutil.mouse(winutil.MOUSEEVENTF_WHEEL, data=steps * SCROLL_STEP)
 
     # ---------- notifications ----------
     def _notify(self, dev):
