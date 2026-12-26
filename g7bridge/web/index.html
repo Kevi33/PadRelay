@@ -38,6 +38,12 @@
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
   <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-load" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-test" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></symbol>
 </svg>
 
@@ -57,6 +63,7 @@
       <button data-page="live"><svg class="i"><use href="#i-live"/></svg>Live</button>
       <button data-page="map"><svg class="i"><use href="#i-map"/></svg>Tasten</button>
       <button data-page="tune"><svg class="i"><use href="#i-stick"/></svg>Sticks &amp; Trigger</button>
+      <button data-page="test"><svg class="i"><use href="#i-test"/></svg>Controller-Test</button>
       <button data-page="prof"><svg class="i"><use href="#i-prof"/></svg>Profile &amp; Spiele</button>
       <button data-page="dev"><svg class="i"><use href="#i-slots"/></svg>Controller<span class="badge" id="navcount"></span></button>
       <button data-page="set"><svg class="i"><use href="#i-gear"/></svg>Einstellungen</button>
@@ -64,6 +71,7 @@
     <div class="side-foot">
       <div class="status-line"><span class="dot" id="sdot"></span><span id="stext">Warte auf Controller</span></div>
       <div class="kv">Profil <b id="sprof">–</b><br><span id="sapp">–</span></div>
+      <button class="btn sm upd-note" id="upd-note" hidden></button>
       <div class="padhint"><span><span class="kbd">View</span> + <span class="kbd">Menü</span> halten: mit dem Controller bedienen</span></div>
     </div>
   </aside>
@@ -96,7 +104,6 @@
             <span><i style="background:var(--sent)"></i>wird stattdessen gesendet</span>
             <span class="legend-tip"><span class="kbd">LB</span> + rechter Stick: Modell drehen</span>
           </div>
-          <div class="toast" id="toast"></div>
           <div class="empty" id="live-empty"><div><b>Kein Controller verbunden</b><p>Schalte den G7 Pro im Bluetooth-Modus ein. Er erscheint hier automatisch.</p></div></div>
         </div>
         <div class="readout">
@@ -107,7 +114,7 @@
           </div>
           <div class="panel">
             <h2>Sticks</h2>
-            <p class="sub">Grau: dein Stick · Blau: nach Tuning</p>
+            <p class="sub">Grau: dein Stick · Farbig: nach Tuning</p>
             <div class="sticks">
               <div class="stickbox"><canvas id="cv-ls" width="240" height="240"></canvas><small>Links</small></div>
               <div class="stickbox"><canvas id="cv-rs" width="240" height="240"></canvas><small>Rechts</small></div>
@@ -115,7 +122,7 @@
           </div>
           <div class="panel">
             <h2>Trigger</h2>
-            <p class="sub">Grau: gedrückt · Blau: gesendet</p>
+            <p class="sub">Grau: gedrückt · Farbig: gesendet</p>
             <div class="trig"><b>LT</b><div class="bar"><i class="raw" id="b-lt-raw"></i><i class="out" id="b-lt-out"></i></div><output id="o-lt">0 %</output></div>
             <div class="trig"><b>RT</b><div class="bar"><i class="raw" id="b-rt-raw"></i><i class="out" id="b-rt-out"></i></div><output id="o-rt">0 %</output></div>
           </div>
@@ -130,10 +137,30 @@
         <div class="tools"><span class="muted">Profil</span><select class="profsel" aria-label="Profil bearbeiten"></select>
           <button class="btn" id="map-reset"><svg class="i"><use href="#i-reset"/></svg>Alles auf Standard</button></div>
       </div>
+      <div class="panel layerbar">
+        <div class="seg" id="layerseg">
+          <button data-layer="1" aria-pressed="true">Ebene 1</button>
+          <button data-layer="2" aria-pressed="false">Ebene 2</button>
+        </div>
+        <p class="note" id="layer-note"></p>
+        <label class="layer-key"><span>Ebene 2 halten mit</span><select id="layer-key"></select></label>
+      </div>
       <div class="mapwrap">
         <div class="panel" id="maplist"></div>
         <div class="side-3d stack">
           <div class="mini-stage" id="stage-map"></div>
+          <div class="panel">
+            <div class="panel-head"><div><h2>Makros</h2><p class="sub">Eine Taste spielt eine ganze Tastenfolge ab.</p></div>
+              <button class="btn sm" id="macro-new"><svg class="i"><use href="#i-plus"/></svg>Neu</button></div>
+            <div class="list" id="macrolist"></div>
+          </div>
+          <div class="panel">
+            <h2>Turbo</h2>
+            <p class="sub">Tasten mit eingeschaltetem Blitz drücken sich beim Halten immer wieder selbst.</p>
+            <div id="turbo-hz"></div>
+          </div>
+          <div class="callout warn"><svg class="i"><use href="#i-warn"/></svg>
+            <p><b>Turbo und Makros</b> gelten in manchen Online-Spielen als Schummeln und können zur Sperre führen. Im Einzelspieler sind sie kein Problem.</p></div>
           <div class="callout"><svg class="i"><use href="#i-info"/></svg>
             <p><b>LT und RT</b> lassen sich wie Tasten belegen. Auf eine Taste oder PC-Aktion gelegt, lösen sie ab halbem Weg aus. LT auf RT (und umgekehrt) bleibt stufenlos.</p></div>
           <div class="callout"><svg class="i"><use href="#i-info"/></svg>
@@ -152,6 +179,28 @@
       <div class="grid2" id="tune-trig" style="margin-top:16px"></div>
     </section>
 
+    <!-- CONTROLLER TEST -->
+    <section class="page" id="p-test">
+      <div class="head">
+        <div><h1>Controller-Test</h1><p>Prüft Stick-Drift, Rundlauf, Trigger und alle Tasten und schlägt passende Werte für dein Profil vor.</p></div>
+        <div class="tools"><span class="muted">Profil</span><select class="profsel" aria-label="Profil bearbeiten"></select></div>
+      </div>
+      <div class="callout" id="test-steps"><svg class="i"><use href="#i-info"/></svg>
+        <p><b>1.</b> Sticks loslassen und „Drift messen“ drücken. <b>2.</b> Beide Sticks langsam einmal ganz am Rand entlang kreisen. <b>3.</b> Vorschlag übernehmen.</p></div>
+      <div class="actions-row" style="margin:14px 0">
+        <button class="btn primary" id="test-drift"><svg class="i"><use href="#i-test"/></svg><span>Drift messen</span></button>
+        <button class="btn" id="test-reset"><svg class="i"><use href="#i-reset"/></svg>Test neu starten</button>
+        <span class="muted" id="test-state" role="status"></span>
+      </div>
+      <div class="grid2" id="test-sticks"></div>
+      <div class="panel" style="margin-top:16px">
+        <h2>Tasten und Trigger</h2>
+        <p class="sub" id="test-count">–</p>
+        <div class="test-btns" id="test-btns"></div>
+        <div class="test-trigs" id="test-trigs"></div>
+      </div>
+    </section>
+
     <!-- PROFILES -->
     <section class="page" id="p-prof">
       <div class="head">
@@ -166,7 +215,14 @@
             <hr class="sep">
             <div class="actions-row">
               <input type="text" id="prof-name" placeholder="Name für neues Profil" style="flex:1">
+              <select id="prof-tpl" aria-label="Vorlage"></select>
               <button class="btn" id="prof-new"><svg class="i"><use href="#i-plus"/></svg>Neu</button>
+            </div>
+            <p class="note" id="tpl-note" style="margin-top:8px;font-size:12.5px"></p>
+            <hr class="sep">
+            <div class="actions-row">
+              <button class="btn" id="prof-load"><svg class="i"><use href="#i-load"/></svg>Profil aus Datei laden</button>
+              <span class="note" style="flex:1;min-width:180px;font-size:12.5px">Zum Verschicken speicherst du ein Profil in der Liste oben als Datei.</span>
             </div>
           </div>
           <div class="panel">
@@ -234,6 +290,22 @@
             <label class="switch"><input type="checkbox" id="sw-autostart"><span class="t"><b>Mit Windows starten</b><span>Startet unsichtbar im Infobereich.</span></span></label>
           </div>
           <div class="panel">
+            <h2>Einblendung im Spiel</h2>
+            <p class="sub">Ein kleiner Hinweis am Bildschirmrand, der nach zwei Sekunden verschwindet.</p>
+            <label class="switch"><input type="checkbox" data-ov="on"><span class="t"><b>Einblendungen zeigen</b><span>Klappt im Fenster- und im randlosen Modus. Im exklusiven Vollbild lässt Windows keine Einblendung zu.</span></span></label>
+            <div class="ov-more" id="ov-more">
+              <label class="switch"><input type="checkbox" data-ov="profile"><span class="t"><b>Profilwechsel</b></span></label>
+              <label class="switch"><input type="checkbox" data-ov="controller"><span class="t"><b>Controller verbunden oder getrennt</b></span></label>
+              <label class="switch"><input type="checkbox" data-ov="status"><span class="t"><b>Pause, Desktop-Maus und neue Versionen</b></span></label>
+              <div class="actions-row" style="margin-top:8px">
+                <label class="layer-key"><span>Position</span><select id="ov-pos">
+                  <option value="top-left">Oben links</option><option value="top">Oben Mitte</option><option value="top-right">Oben rechts</option>
+                  <option value="bottom-left">Unten links</option><option value="bottom">Unten Mitte</option><option value="bottom-right">Unten rechts</option></select></label>
+                <button class="btn" id="ov-test">Ausprobieren</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
             <h2>Aufnahmen</h2>
             <p class="sub">Screenshot, Clip und Aufnahme nutzen die Xbox Game Bar von Windows.</p>
             <p class="note">„Letzte Sekunden speichern“ braucht die Hintergrundaufnahme. Die Länge (z. B. 30 Sekunden oder 1 Minute) stellst du in Windows ein.</p>
@@ -253,9 +325,20 @@
             <p class="sub">Die 3D-Ansicht rechnet nur, wenn sich etwas ändert, und pausiert, sobald das Fenster im Hintergrund ist.</p>
             <label class="switch"><input type="checkbox" id="sw-lite"><span class="t"><b>Leichte 2D-Ansicht</b><span>Für schwächere PCs. Ohne 3D.</span></span></label>
             <hr class="sep">
+            <div class="field"><span>Farbthema</span><div class="themes" id="themes"></div></div>
+            <hr class="sep">
             <label class="field lang-field"><span translate="no">Sprache · Language</span>
               <select id="sel-lang" translate="no"><option value="de">Deutsch</option><option value="en">English</option></select>
               <small class="field-hint">Sprache der Oberfläche und des Tray-Menüs.</small></label>
+          </div>
+          <div class="panel">
+            <h2>Neue Versionen</h2>
+            <p class="sub" id="upd-state">–</p>
+            <label class="switch"><input type="checkbox" id="sw-upd"><span class="t"><b>Einmal am Tag nach neuen Versionen suchen</b><span>Fragt dafür bei GitHub nach. Ohne diesen Schalter geht PadRelay nie von selbst ins Internet. Installiert wird nichts automatisch.</span></span></label>
+            <div class="actions-row" style="margin-top:12px">
+              <button class="btn" id="upd-check">Jetzt suchen</button>
+              <button class="btn primary" id="upd-open" hidden><svg class="i"><use href="#i-ext"/></svg>Download-Seite öffnen</button>
+            </div>
           </div>
           <div class="panel">
             <h2>Über</h2>
@@ -270,6 +353,7 @@
     </section>
   </main>
 </div>
+<div class="toast" id="toast" role="status"></div>
 <div class="navhold" id="navhold">Controller-Bedienung …<i></i></div>
 <div class="navmode" id="navmode" role="status"><b>Controller-Bedienung</b>
   <span class="keys"><span>Steuerkreuz: bewegen</span><span><span class="kbd">A</span> wählen</span><span><span class="kbd">B</span> zurück</span><span><span class="kbd">LB</span><span class="kbd">RB</span> Seite</span><span><span class="kbd">View</span>+<span class="kbd">Menü</span> beenden</span></span></div>

@@ -1,11 +1,14 @@
 """Settings file (profiles, games, devices) and Windows autostart."""
 import copy
 import json
+import math
 import os
+import re
 import subprocess
 import sys
 import winreg
 
+from .controller import BUTTONS, MACRO_KEYS, SHIFT_KEYS, TARGET_NAMES, TRIGGER_TARGETS
 from .tuning import STICK_DEFAULT, TRIGGER_DEFAULT
 
 APP_NAME = 'PadRelay'
@@ -23,6 +26,9 @@ def default_profile():
         'mapping': {},                       # only differences from DEFAULT_MAPPING
         'left': dict(STICK_DEFAULT), 'right': dict(STICK_DEFAULT),
         'lt': dict(TRIGGER_DEFAULT), 'rt': dict(TRIGGER_DEFAULT),
+        'shift': {'key': '', 'mapping': {}},  # layer 2 while `key` is held; only differences from layer 1
+        'turbo': [], 'turbo_hz': 10,          # buttons that repeat while held
+        'macros': {},                         # id -> {'name': str, 'steps': [{'keys': [...], 'hold': ms, 'wait': ms}]}
     }
 
 
@@ -40,17 +46,95 @@ DEFAULTS = {
     'slots': [],                      # device keys in player order (P1, P2, ...)
     'devices': {},                    # MAC -> {'model': override, 'output': 'auto'|'x360'|'ds4', 'label': str}
     'ui': {'lite': False, 'theme': 'graphit', 'lang': ''},   # lang '' = not chosen yet
+    'overlay': {'on': True, 'pos': 'top', 'profile': True, 'controller': True, 'status': True},   # popup in games
+    'check_updates': False,           # the only thing that ever goes online: off until the user wants it
 }
+THEMES = ('graphit', 'tuerkis', 'smaragd', 'violett', 'oled')
+OVERLAY_POS = ('top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right')
+
+# ---------- profiles ----------
+# Profiles can come from a file somebody else made, so everything in them is checked: unknown targets are
+# dropped and numbers must be real numbers (a NaN would otherwise stop the thread that reads the controller).
+MAX_MACROS, MAX_STEPS, MAX_MACRO_MS = 24, 64, 30000
+_KEY_TARGET = re.compile(r'KEY:\d{1,3}(\+\d{1,3}){0,3}')
+_MACRO_ID = re.compile(r'[A-Za-z0-9_-]{1,24}')
+_SOURCES = set(BUTTONS) | set(TRIGGER_TARGETS)
+
+
+def _num(v, default, lo, hi):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return default
+    return min(hi, max(lo, v))
+
+
+def _is_key(t):
+    return isinstance(t, str) and bool(_KEY_TARGET.fullmatch(t)) and all(0 < int(x) < 255 for x in t[4:].split('+'))
+
+
+def _clean_mapping(m, macros):
+    if not isinstance(m, dict):
+        return {}
+    return {src: t for src, t in m.items() if src in _SOURCES and isinstance(t, str) and
+            (t in TARGET_NAMES or _is_key(t) or (t.startswith('MACRO:') and t[6:] in macros))}
+
+
+def _clean_macros(data):
+    out = {}
+    if not isinstance(data, dict):
+        return out
+    for mid, m in data.items():
+        if len(out) >= MAX_MACROS or not isinstance(m, dict) or not _MACRO_ID.fullmatch(str(mid)):
+            continue
+        steps, total = [], 0
+        for st in (m.get('steps') if isinstance(m.get('steps'), list) else [])[:MAX_STEPS]:
+            if not isinstance(st, dict) or not isinstance(st.get('keys'), list):
+                continue
+            keys = [k for k in dict.fromkeys(x for x in st['keys'] if isinstance(x, str)) if k in MACRO_KEYS or _is_key(k)]
+            hold, wait = int(_num(st.get('hold'), 60, 20, 5000)), int(_num(st.get('wait'), 40, 0, 5000))
+            total += hold + wait
+            if total > MAX_MACRO_MS:
+                break
+            steps.append({'keys': keys[:6], 'hold': hold, 'wait': wait})
+        out[str(mid)] = {'name': str(m.get('name') or 'Makro')[:30], 'steps': steps}
+    return out
 
 
 def _merge_profile(p):
     out = default_profile()
-    if isinstance(p, dict):
-        out['mapping'] = dict(p.get('mapping') or {})
-        for k in ('left', 'right', 'lt', 'rt'):
-            if isinstance(p.get(k), dict):
-                out[k].update(p[k])
+    if not isinstance(p, dict):
+        return out
+    out['macros'] = _clean_macros(p.get('macros'))
+    out['mapping'] = _clean_mapping(p.get('mapping'), out['macros'])
+    for k in ('left', 'right', 'lt', 'rt'):
+        src = p.get(k) if isinstance(p.get(k), dict) else {}
+        for name, default in out[k].items():
+            v = src.get(name, default)
+            out[k][name] = bool(v) if isinstance(default, bool) else _num(v, default, 0.0, 5.0)
+    sh = p.get('shift') if isinstance(p.get('shift'), dict) else {}
+    out['shift'] = {'key': sh.get('key') if sh.get('key') in SHIFT_KEYS else '',
+                    'mapping': _clean_mapping(sh.get('mapping'), out['macros'])}
+    turbo = p.get('turbo') if isinstance(p.get('turbo'), list) else []
+    out['turbo'] = [b for b in dict.fromkeys(x for x in turbo if isinstance(x, str)) if b in _SOURCES]
+    out['turbo_hz'] = int(_num(p.get('turbo_hz'), 10, 3, 20))
     return out
+
+
+# ---------- sharing a profile as a file ----------
+PROFILE_EXT = '.padrelay'
+MAX_PROFILE_BYTES = 256 * 1024
+
+
+def export_profile(name, profile):
+    return json.dumps({'padrelay_profile': 1, 'name': str(name), 'profile': _merge_profile(profile)},
+                      indent=2, ensure_ascii=False)
+
+
+def import_profile(text):
+    """-> (name, checked profile). Raises ValueError when the text is not a PadRelay profile."""
+    data = json.loads(text)          # JSONDecodeError is a ValueError
+    if not isinstance(data, dict) or data.get('padrelay_profile') != 1 or not isinstance(data.get('profile'), dict):
+        raise ValueError('not a PadRelay profile')
+    return ' '.join(str(data.get('name') or 'Profil').split())[:40] or 'Profil', _merge_profile(data['profile'])
 
 
 def load():
@@ -83,8 +167,16 @@ def normalize(data):
     if cfg['active_profile'] not in cfg['profiles']:
         cfg['active_profile'] = next(iter(cfg['profiles']))
     ui = dict(DEFAULTS['ui'])
-    ui.update(cfg.get('ui') or {})
+    ui.update(cfg.get('ui') if isinstance(cfg.get('ui'), dict) else {})
+    if ui.get('theme') not in THEMES:
+        ui['theme'] = DEFAULTS['ui']['theme']
     cfg['ui'] = ui
+    ov, given = dict(DEFAULTS['overlay']), cfg.get('overlay') if isinstance(cfg.get('overlay'), dict) else {}
+    ov.update({k: bool(given[k]) for k in ('on', 'profile', 'controller', 'status') if k in given})
+    if given.get('pos') in OVERLAY_POS:
+        ov['pos'] = given['pos']
+    cfg['overlay'] = ov
+    cfg['check_updates'] = cfg.get('check_updates') is True
     if not isinstance(cfg.get('devices'), dict):
         cfg['devices'] = {}
     if not isinstance(cfg.get('games'), dict):

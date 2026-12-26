@@ -11,6 +11,8 @@ import threading
 
 import webview
 
+from . import config
+
 TITLE = 'PadRelay'
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 
@@ -65,6 +67,45 @@ class Api:
         if not res:
             return ''
         return res[0] if isinstance(res, (list, tuple)) else str(res)
+
+    def save_profile(self, name, profile, kind='PadRelay Profil'):
+        """Write a profile to a file the user picks. Returns the file name, '' (cancelled) or None (failed)."""
+        if not self._window:
+            return ''
+        safe = ''.join(c for c in str(name) if c not in '<>:"/\\|?*' and ord(c) >= 32).strip(' .')[:60] or 'Profil'
+        dlg = getattr(getattr(webview, 'FileDialog', None), 'SAVE', None) or getattr(webview, 'SAVE_DIALOG', 30)
+        res = self._window.create_file_dialog(dlg, save_filename=safe + config.PROFILE_EXT,
+                                              file_types=('%s (*%s)' % (kind, config.PROFILE_EXT),))
+        if not res:
+            return ''
+        path = res[0] if isinstance(res, (list, tuple)) else str(res)
+        if not path.lower().endswith(config.PROFILE_EXT):
+            path += config.PROFILE_EXT
+        try:
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(config.export_profile(name, profile))
+        except OSError:
+            return None
+        return os.path.basename(path)
+
+    def load_profile(self, kind='PadRelay Profil', all_files='Alle Dateien (*.*)'):
+        """Pick and read a profile file: {'name', 'profile'} (checked), {'error': True} or None (cancelled)."""
+        if not self._window:
+            return None
+        dlg = getattr(getattr(webview, 'FileDialog', None), 'OPEN', None) or getattr(webview, 'OPEN_DIALOG', 10)
+        res = self._window.create_file_dialog(dlg, allow_multiple=False,
+                                              file_types=('%s (*%s)' % (kind, config.PROFILE_EXT), str(all_files)))
+        if not res:
+            return None
+        try:
+            with open(res[0] if isinstance(res, (list, tuple)) else str(res), 'rb') as f:
+                raw = f.read(config.MAX_PROFILE_BYTES + 1)
+            if len(raw) > config.MAX_PROFILE_BYTES:
+                raise ValueError('file too large')
+            name, profile = config.import_profile(raw.decode('utf-8-sig'))
+        except (OSError, ValueError, RecursionError):
+            return {'error': True}
+        return {'name': name, 'profile': profile}
 
     # pipe -----------------------------------------------------------------
     def _reader(self):

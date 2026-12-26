@@ -31,20 +31,27 @@ virtual Xbox controller from them, and it catches the Xbox and Share keys before
 - **Button remapping** per profile. Any button can become another Xbox button, a trigger, a **keyboard key or key
   combination**, or a **PC action**: Game Bar screenshot, save the last seconds (“record that”), start/stop recording,
   Snipping Tool, open the Game Bar, open an app, next profile, toggle the desktop mouse.
+- **Second layer**: hold a button of your choice (say L3) and every other button gets an extra function. A short tap still does its normal job.
+- **Turbo and macros**: a button repeats itself while held, or plays a sequence you record on the controller.
+  Some online games count this as cheating and may ban you for it, so keep it to single-player.
 - **Share button twice**: a single press and a double press are two separate buttons.
 - **Back buttons**: L4/R4 and L5/R5 mapped in GameSir Nexus arrive as the mapped button (the firmware does it).
 - **Stick tuning**: inner deadzone, full deflection, anti-deadzone, response curve (linear / precise / fast or fine), invert Y.
 - **Trigger tuning**: deadzone and hair trigger. LT/RT can also act as buttons.
+- **Controller test**: measures stick drift and circularity, checks every button and suggests a matching deadzone.
 - **Per-game profiles** that load automatically when the game is in the foreground. The app picker finds games and
   apps from **Steam, Epic, GOG, Xbox**, the Start menu and installed programs, with their icons.
+- **Share profiles** as a file, and start from templates for shooters, racing and football games.
+- **Popup in games** when the profile changes, a controller connects or disconnects, or PadRelay is paused
+  (windowed and borderless; exclusive fullscreen does not allow it).
 - **Desktop mouse**: when no game is running, the right stick moves the mouse, RT left-clicks, LT right-clicks and the D-pad scrolls.
 - **No double input**: with [HidHide](https://github.com/nefarius/HidHide) the real controller is hidden from games and Steam.
 - **Xbox button opens the Xbox Game Bar**, and pressing it again closes it.
-- **Live view** with a 3D model (Xbox, Xbox Elite or DualSense look) or a lightweight 2D view: blue = pressed,
+- **Live view** with a 3D model (Xbox, Xbox Elite or DualSense look) or a lightweight 2D view: accent color = pressed,
   orange = pressed but remapped, pink = sent instead.
 - **Connection quality**: reports per second, jitter and estimated latency of each controller.
 - **Cable or dongle plugged in?** Bluetooth input can pause automatically to avoid double input.
-- Runs in the **notification area**, optional **start with Windows**, **English and German** interface.
+- Runs in the **notification area**, optional **start with Windows**, **English and German** interface, five color themes.
 - **Controller navigation**: hold View + Menu and use the app from the couch.
 - **Stream Deck / command line**: `PadRelay.exe --pause toggle` (or `on` / `off`) and `PadRelay.exe --quit`.
 
@@ -53,6 +60,8 @@ virtual Xbox controller from them, and it catches the Xbox and Share keys before
 | ![Button remapping](docs/screenshots/mapping.png) | ![Stick and trigger tuning](docs/screenshots/tuning.png) |
 | **Profiles & games** | **Controllers** |
 | ![Per-game profiles](docs/screenshots/profiles.png) | ![Player slots and connection quality](docs/screenshots/controllers.png) |
+| **Controller test** | **Settings** |
+| ![Stick drift and circularity test](docs/screenshots/test.png) | ![Popups, color themes and updates](docs/screenshots/settings.png) |
 
 ## Download & installation
 
@@ -78,6 +87,9 @@ Windows 11 and of current Windows 10 installations).
 > Steam or a game that was already running notices the change after a restart.
 
 ### Updating
+
+PadRelay can tell you when there is a new version: **Settings → New versions**. The daily check is off until you switch
+it on, and nothing is installed automatically.
 
 Download the new setup and run it over the existing installation. It closes PadRelay, keeps the folder,
 the options you ticked and all your settings and profiles.
@@ -123,7 +135,9 @@ PadRelay's window needs the Microsoft Edge WebView2 runtime. Install it from Mic
 **Is PadRelay safe? It uses a keyboard hook.**
 The low-level keyboard hook exists only to stop the controller's Xbox and Share keys from opening the browser or
 the Snipping Tool. Raw Input tells PadRelay which device sent a key; events from any other keyboard are passed on
-immediately and never stored. PadRelay does not connect to the internet. The code is all here.
+immediately and never stored. PadRelay only goes online if you
+switch on the daily check for new versions or press *Check now*; it then asks GitHub for the latest version number
+and sends nothing about you or your controller. The code is all here.
 
 ## Command line
 

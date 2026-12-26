@@ -17,7 +17,7 @@ import time
 from multiprocessing import AuthenticationError
 from multiprocessing.connection import Client, Listener
 
-from . import __version__, actions, config, hidhide, lang, winutil
+from . import __version__, actions, config, hidhide, lang, overlay, updates, winutil
 from .bridge import Manager
 from .tray import Tray
 
@@ -154,6 +154,10 @@ class Service:
         self.hidhide = {'installed': hidhide.available(), 'cloaked': False, 'hidden': [], 'apps': [], 'ours': False}
         self._hh_event = threading.Event()
         self._hh_we_cloaked = False
+        self.overlay = overlay.Overlay()
+        self.update = {'state': 'idle', 'version': ''}    # idle | checking | current | new | error
+        self._update_event = threading.Event()            # set = check now
+        self._update_shown = ''
 
     # ---------- lifecycle ----------
     def run(self, show_window=True):
@@ -166,6 +170,7 @@ class Service:
         self.tray.start()
         for target, name in ((self._serve, 'ipc'), (self._status_loop, 'status'), (self._sender, 'ipc-send'),
                              (self._fg_loop, 'foreground'), (self._hidhide_loop, 'hidhide'), (self._scan_apps, 'apps'),
+                             (self._update_loop, 'updates'),
                              (config.ensure_start_menu, 'startmenu'), (self._quit_watch, 'quit-event')):
             threading.Thread(target=target, name=name, daemon=True).start()
         if show_window:
@@ -229,6 +234,62 @@ class Service:
         finally:
             self._apps_scanning = False
 
+    # ---------- popup in games ----------
+    def _popup(self, group, title, text, color=None):
+        """group: which switch in the settings belongs to it ('profile', 'controller', 'status')."""
+        ov = self.cfg['overlay']
+        if ov['on'] and ov[group]:
+            self.overlay.show(title, text, color or overlay.ACCENTS.get(self.cfg['ui']['theme'], '#5aa9ff'), ov['pos'])
+
+    def _popup_devices(self, before, now):
+        """before / now: {device key: (slot, name)} of the connected controllers."""
+        for key, (slot, name) in now.items():
+            if key not in before:
+                self._popup('controller', lang.tr('%s verbunden') % (slot or lang.tr('Controller')), name)
+        for key, (slot, name) in before.items():
+            if key not in now:
+                self._popup('controller', lang.tr('%s getrennt') % (slot or lang.tr('Controller')), name, overlay.IDLE)
+
+    def _connected(self):
+        out = {}
+        with self.manager.lock:
+            order = {d.key: i for i, d in enumerate(self.manager.ordered())}
+            for d in self.manager.devices.values():
+                if d.connected:
+                    dc = self.cfg['devices'].get(d.key, {})
+                    out[d.key] = ('P%d' % (order[d.key] + 1) if d.key in order else '', dc.get('player') or dc.get('label') or d.name)
+        return out
+
+    # ---------- updates ----------
+    def _update_loop(self):
+        """Once a day, and only when switched on (or on request from the window)."""
+        due = time.monotonic() + 20
+        while not self._stop.is_set():
+            asked = self._update_event.wait(5)
+            self._update_event.clear()
+            if self._stop.is_set() or not (asked or (self.cfg['check_updates'] and time.monotonic() >= due)):
+                continue
+            due = time.monotonic() + 24 * 3600
+            self._set_update('checking')
+            try:
+                v = updates.latest()
+            except (OSError, ValueError) as e:
+                log.info('update check failed: %s', e)
+                self._set_update('error')
+                due = time.monotonic() + 3600        # e.g. no network yet right after the start of the PC
+                continue
+            if not updates.newer(v, __version__):
+                self._set_update('current', v)
+                continue
+            self._set_update('new', v)
+            if not asked and self._update_shown != v:
+                self._update_shown = v
+                self._popup('status', lang.tr('Neue Version verfügbar'), 'PadRelay ' + v)
+
+    def _set_update(self, state, version=''):
+        self.update = {'state': state, 'version': version}
+        self._broadcast(('meta', self._meta()))
+
     # ---------- actions ----------
     def _action(self, name):
         if name == 'ACT_OPEN_APP':
@@ -243,11 +304,13 @@ class Service:
             self._schedule_save()
             self._broadcast(('cfg', copy.deepcopy(self.cfg)))
             self._broadcast(('toast', 'Profil: ' + nxt))
+            self._popup('profile', lang.tr('Profil'), nxt)
         elif name == 'ACT_TOGGLE_DESKTOP':
             self.cfg['desktop_mode'] = not self.cfg.get('desktop_mode')
             self._schedule_save()
             self._broadcast(('cfg', copy.deepcopy(self.cfg)))
             self._broadcast(('toast', 'Desktop-Maus ' + ('an' if self.cfg['desktop_mode'] else 'aus')))
+            self._popup('status', lang.tr('Desktop-Maus'), lang.tr('An' if self.cfg['desktop_mode'] else 'Aus'))
         else:
             actions.run(name)
 
@@ -371,6 +434,8 @@ class Service:
                 self._override = None
             if prof != self.manager.profile_name:
                 self.manager.set_profile(prof)
+                if game_profile and not ours:      # not when leaving a game: that would only be in the way
+                    self._popup('profile', lang.tr('Profil'), prof)
         is_game = bool(game_profile) or full
         desktop = bool(self.cfg.get('desktop_mode')) and not is_game and not ours and bool(exe) and exe not in PAD_NATIVE_EXES
         self.manager.desktop_active = desktop
@@ -397,6 +462,7 @@ class Service:
 
     def _status_loop(self):
         last_conn = None
+        last_devs, last_paused, last_wired = {}, self.manager.paused_all, None
         next_tel = 0.0
         while not self._stop.wait(0.03):
             now = time.monotonic()
@@ -413,6 +479,20 @@ class Service:
             if n != last_conn:
                 last_conn = n
                 self.tray.set_connected(n > 0, lang.tr('%d Controller verbunden') % n if n > 1 else None)
+                devs = self._connected()
+                self._popup_devices(last_devs, devs)
+                last_devs = devs
+            if self.manager.paused_all != last_paused:
+                last_paused = self.manager.paused_all
+                self._popup('status', lang.tr('Virtuelle Controller'), lang.tr('Pausiert' if last_paused else 'Wieder aktiv'),
+                            overlay.WARN if last_paused else None)
+            wired = bool(self.manager.wired) and self.cfg.get('pause_on_wired', True)
+            if wired != last_wired:
+                if last_wired is not None and n:
+                    self._popup('status', lang.tr('Kabel oder Dongle erkannt') if wired else 'PadRelay',
+                                lang.tr('Bluetooth pausiert' if wired else 'Bluetooth wieder aktiv'),
+                                overlay.WARN if wired else None)
+                last_wired = wired
             if now >= next_tel:
                 next_tel = now + 1.0
                 self._broadcast(('telemetry', self.manager.telemetry()))
@@ -422,7 +502,7 @@ class Service:
     def _meta(self):
         hh = self.hidhide
         return {'wired': list(self.manager.wired), 'paused_all': self.manager.paused_all,
-                'vigem_error': self.manager.vigem_error,
+                'vigem_error': self.manager.vigem_error, 'update': dict(self.update),
                 'hidhide': {'installed': hh.get('installed', False), 'active': bool(hh.get('ours'))}}
 
     def _broadcast(self, msg):
@@ -505,6 +585,14 @@ class Service:
                     self._schedule_save()
                 elif kind == 'action':
                     threading.Thread(target=self._action, args=(msg[1],), daemon=True).start()
+                elif kind == 'overlay_test':
+                    ov = self.cfg['overlay']
+                    self.overlay.show(lang.tr('Einblendung'), lang.tr('So sieht es im Spiel aus'),
+                                      overlay.ACCENTS.get(self.cfg['ui']['theme'], '#5aa9ff'), ov['pos'])
+                elif kind == 'check_update':
+                    self._update_event.set()
+                elif kind == 'open_release':
+                    os.startfile(updates.PAGE)
                 elif kind == 'capture_settings':
                     actions.open_capture_settings()
                 elif kind == 'open_config_folder':

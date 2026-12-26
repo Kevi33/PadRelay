@@ -31,20 +31,28 @@ virtuellen Xbox-Controller und fängt Xbox- und Share-Taste ab, bevor Windows da
 - **Tastenbelegung** pro Profil. Jede Taste kann eine andere Xbox-Taste, ein Trigger, eine **Tastaturtaste oder
   Tastenkombination** oder eine **PC-Aktion** werden: Screenshot über die Game Bar, letzte Sekunden speichern,
   Aufnahme starten/stoppen, Snipping Tool, Game Bar öffnen, App öffnen, nächstes Profil, Desktop-Maus an/aus.
+- **Zweite Ebene**: Halte eine Taste deiner Wahl (zum Beispiel L3), und jede andere Taste bekommt eine zusätzliche
+  Funktion. Kurz antippen löst weiter die normale Funktion aus.
+- **Turbo und Makros**: Eine Taste wiederholt sich beim Halten oder spielt eine Folge ab, die du am Controller aufnimmst.
+  Manche Online-Spiele werten das als Schummeln und können dich sperren, also besser nur im Einzelspieler nutzen.
 - **Share-Taste doppelt**: einmal drücken und zweimal drücken sind zwei eigene Tasten.
 - **Rückentasten**: L4/R4 und L5/R5, in GameSir Nexus belegt, kommen als die belegte Taste an (das macht die Firmware).
 - **Sticks einstellen**: innere Totzone, Vollausschlag, Anti-Totzone, Kennlinie (linear / präzise / schnell oder fein), Y-Achse umkehren.
 - **Trigger einstellen**: Totzone und Hair-Trigger. LT/RT können auch als Taste dienen.
+- **Controller-Test**: misst Stick-Drift und Rundlauf, prüft jede Taste und schlägt eine passende Totzone vor.
 - **Profile pro Spiel**, die automatisch laden, sobald das Spiel im Vordergrund ist. Die App-Auswahl findet Spiele und
   Programme aus **Steam, Epic, GOG, Xbox**, dem Startmenü und den installierten Programmen, mit ihren Symbolen.
+- **Profile teilen** als Datei, dazu Vorlagen für Shooter, Rennspiele und Fußball.
+- **Einblendung im Spiel**, wenn das Profil wechselt, ein Controller sich verbindet oder trennt oder PadRelay pausiert
+  (im Fenster- und im randlosen Modus; exklusives Vollbild lässt das nicht zu).
 - **Desktop-Maus**: Läuft kein Spiel, bewegt der rechte Stick die Maus, RT ist Linksklick, LT Rechtsklick, das Steuerkreuz scrollt.
 - **Keine doppelten Eingaben**: Mit [HidHide](https://github.com/nefarius/HidHide) wird der echte Controller vor Spielen und Steam versteckt.
 - **Xbox-Taste öffnet die Xbox Game Bar**, nochmal drücken schließt sie.
-- **Live-Ansicht** mit 3D-Modell (Xbox-, Xbox-Elite- oder DualSense-Optik) oder schlanker 2D-Ansicht: Blau = gedrückt,
+- **Live-Ansicht** mit 3D-Modell (Xbox-, Xbox-Elite- oder DualSense-Optik) oder schlanker 2D-Ansicht: Themenfarbe = gedrückt,
   Orange = gedrückt, aber umbelegt, Pink = wird stattdessen gesendet.
 - **Verbindungsqualität**: Berichte pro Sekunde, Schwankung (Jitter) und geschätzte Latenz je Controller.
 - **Kabel oder Dongle eingesteckt?** Bluetooth kann dann automatisch pausieren, damit nichts doppelt ankommt.
-- Läuft im **Infobereich**, auf Wunsch **mit Windows starten**, Oberfläche auf **Deutsch und Englisch**.
+- Läuft im **Infobereich**, auf Wunsch **mit Windows starten**, Oberfläche auf **Deutsch und Englisch**, fünf Farbthemen.
 - **Mit dem Controller bedienbar**: View + Menü halten, dann geht alles vom Sofa aus.
 - **Stream Deck / Kommandozeile**: `PadRelay.exe --pause toggle` (oder `on` / `off`) und `PadRelay.exe --quit`.
 
@@ -53,6 +61,8 @@ virtuellen Xbox-Controller und fängt Xbox- und Share-Taste ab, bevor Windows da
 | ![Tastenbelegung](docs/screenshots/mapping.png) | ![Sticks und Trigger einstellen](docs/screenshots/tuning.png) |
 | **Profile & Spiele** | **Controller** |
 | ![Profile pro Spiel](docs/screenshots/profiles.png) | ![Spielerplätze und Verbindungsqualität](docs/screenshots/controllers.png) |
+| **Controller-Test** | **Einstellungen** |
+| ![Test für Stick-Drift und Rundlauf](docs/screenshots/test.png) | ![Einblendungen, Farbthemen und Updates](docs/screenshots/settings.png) |
 
 *(Die Screenshots außer dem ersten zeigen die englische Oberfläche; die Sprache stellst du in den Einstellungen um.)*
 
@@ -80,6 +90,9 @@ und aktuellen Windows-10-Installationen schon dabei).
 > verbinde ihn neu). Steam oder ein Spiel, das schon lief, bemerkt die Änderung nach einem Neustart.
 
 ### Aktualisieren
+
+PadRelay kann dir sagen, wenn es eine neue Version gibt: **Einstellungen → Neue Versionen**. Die tägliche Suche ist aus,
+bis du sie einschaltest, und installiert wird nichts automatisch.
 
 Lade das neue Setup herunter und installiere es über die bestehende Installation. Es beendet PadRelay und behält
 den Ordner, deine Häkchen und alle Einstellungen und Profile.
@@ -127,7 +140,9 @@ Das Fenster braucht die Microsoft-Edge-WebView2-Runtime. Installiere sie von Mic
 **Ist PadRelay sicher? Es nutzt einen Tastatur-Hook.**
 Der Tastatur-Hook ist nur dafür da, dass Xbox- und Share-Taste des Controllers nicht den Browser oder das Snipping
 Tool öffnen. Über Raw Input erfährt PadRelay, von welchem Gerät eine Taste kommt; Ereignisse jeder anderen Tastatur
-werden sofort weitergegeben und nie gespeichert. PadRelay verbindet sich nicht mit dem Internet. Der ganze Code liegt hier.
+werden sofort weitergegeben und nie gespeichert. PadRelay geht nur ins Internet, wenn du die
+tägliche Suche nach neuen Versionen einschaltest oder *Jetzt suchen* drückst. Dann fragt es GitHub nach der neuesten
+Versionsnummer und schickt nichts über dich oder deinen Controller mit. Der ganze Code liegt hier.
 
 ## Kommandozeile
 

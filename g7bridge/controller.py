@@ -70,6 +70,11 @@ TRIGGER_PRESS = 128          # 50 % of the (tuned) travel counts as "pressed"
 DEFAULT_MAPPING = {name: name for name in XBOX_BUTTONS + list(TRIGGER_TARGETS)}
 DEFAULT_MAPPING['SHARE'] = 'ACT_SCREENSHOT'
 DEFAULT_MAPPING['SHARE2'] = 'ACT_OPEN_APP'
+# Buttons that can be held to switch to layer 2 (Xbox and Share cannot be held reliably over Bluetooth)
+SHIFT_KEYS = [b for b in BUTTONS if b not in ('XBOX', 'SHARE', 'SHARE2')]
+# What a macro may press, and what turbo may repeat (never PC actions, never the Xbox button for turbo)
+MACRO_KEYS = XBOX_BUTTONS + list(TRIGGER_TARGETS)
+TURBO_TARGETS = set(MACRO_KEYS) - {'XBOX'}
 
 # bit index in the 16-bit button field of report 7 -> logical button
 _BIT_MAP = {0: 'A', 1: 'B', 3: 'X', 4: 'Y', 6: 'LB', 7: 'RB',

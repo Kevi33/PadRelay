@@ -34,8 +34,11 @@ const NAME = {
   LT: 'LT', RT: 'RT', NONE: '– nichts –',
   ACT_SCREENSHOT: 'Screenshot', ACT_RECORD_THAT: 'Letzte Sekunden speichern', ACT_RECORD: 'Aufnahme starten/stoppen',
   ACT_SNIP: 'Bildschirmausschnitt', ACT_GAMEBAR: 'Game Bar öffnen', ACT_OPEN_APP: 'Diese App öffnen',
-  ACT_NEXT_PROFILE: 'Nächstes Profil', ACT_TOGGLE_DESKTOP: 'Desktop-Maus an/aus',
+  ACT_NEXT_PROFILE: 'Nächstes Profil', ACT_TOGGLE_DESKTOP: 'Desktop-Maus an/aus', SHIFT: 'Ebene 2',
 };
+const SHIFT_KEYS = ['LS', 'RS', 'LB', 'RB', 'VIEW', 'MENU', 'A', 'B', 'X', 'Y', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
+const MACRO_KEYS = [...XBOX, 'LT', 'RT'];
+const NO_TURBO = ['XBOX', 'SHARE', 'SHARE2'];
 // keyboard keys (virtual-key codes) as mapping targets: 'KEY:17+65' = Strg + A
 const VK_NAME = { 8: 'Rücktaste', 9: 'Tab', 13: 'Enter', 16: 'Umschalt', 17: 'Strg', 18: 'Alt', 19: 'Pause', 20: 'Feststell',
   27: 'Esc', 32: 'Leertaste', 33: 'Bild ↑', 34: 'Bild ↓', 35: 'Ende', 36: 'Pos1', 37: '←', 38: '↑', 39: '→', 40: '↓',
@@ -51,7 +54,8 @@ function vkName(k) {
   return 'Taste ' + k;
 }
 const keyCombo = t => t.slice(4).split('+').filter(Boolean).map(Number);
-const tname = t => t?.startsWith('KEY:') ? 'Tastatur: ' + keyCombo(t).map(vkName).join(' + ') : (NAME[t] ?? t);
+const tname = (t, p) => t?.startsWith('KEY:') ? 'Tastatur: ' + keyCombo(t).map(vkName).join(' + ')
+  : t?.startsWith('MACRO:') ? 'Makro: ' + ((p || prof()).macros[t.slice(6)]?.name ?? '?') : (NAME[t] ?? t);
 const GLYPH = { VIEW: 'View', MENU: 'Menü', XBOX: 'Xbox', LS: 'L3', RS: 'R3', SHARE: '1×', SHARE2: '2×' };
 const GLYPH_ICON = { UP: 'up', DOWN: 'down', LEFT: 'left', RIGHT: 'right' };
 const GROUPS = [
@@ -67,12 +71,24 @@ const SUB = { SHARE: 'Einmal kurz antippen', SHARE2: 'Zweimal schnell antippen',
 const MODEL_NAME = { xbox: 'Xbox Wireless Controller', xbox_elite: 'Xbox Elite Controller', dualsense: 'PlayStation DualSense' };
 const STICK_DEF = { deadzone: 0.05, outer: 1, anti_deadzone: 0, curve: 1, invert_y: false };
 const TRIG_DEF = { deadzone: 0.02, full_at: 1 };
+const newProfile = (o = {}) => ({ mapping: {}, left: { ...STICK_DEF, ...o.left }, right: { ...STICK_DEF, ...o.right },
+  lt: { ...TRIG_DEF, ...o.lt }, rt: { ...TRIG_DEF, ...o.rt }, shift: { key: '', mapping: {} }, turbo: [], turbo_hz: 10, macros: {} });
+// starting points for a new profile: only stick and trigger feel, the buttons stay as games expect them
+const TEMPLATES = [
+  ['', 'Ohne Vorlage', '', {}],
+  ['Shooter', 'Shooter', 'Shooter: rechter Stick feiner zum Zielen, LT und RT lösen früh aus.',
+    { right: { curve: 1.6, deadzone: 0.04 }, lt: { full_at: 0.5 }, rt: { full_at: 0.3 } }],
+  ['Rennspiel', 'Rennspiel', 'Rennspiel: Lenken mit kleiner Totzone und sanfter Mitte, Gas und Bremse über den ganzen Weg.',
+    { left: { curve: 1.4, deadzone: 0.03 }, lt: { deadzone: 0.01 }, rt: { deadzone: 0.01 } }],
+  ['Fußball', 'Fußball', 'Fußball: linker Stick reagiert direkter, Sprint auf RT ist schon bei halbem Weg voll da.',
+    { left: { curve: 0.8, outer: 0.92 }, lt: { full_at: 0.5 }, rt: { full_at: 0.5 } }],
+];
 
 // ---------------- connection ----------------
 let api = null, mock = false;
 const S = {
   cfg: null, devices: [], tel: {}, fg: { exe: '', profile: '' }, recent: [], meta: {}, autostart: false,
-  version: '', configPath: '', page: 'live', devKey: null, edit: null,
+  version: '', configPath: '', page: 'live', devKey: null, edit: null, layer: 1,
 };
 
 function send(msg) { if (api) api.send(msg); }
@@ -84,7 +100,8 @@ let scene = null, scene3dFailed = false;
 async function ensureScene() {
   if (scene || scene3dFailed || S.cfg?.ui?.lite) return scene;
   try {
-    const { ControllerScene } = await import('./scene3d.js');
+    const { ControllerScene, GLOW } = await import('./scene3d.js');
+    glow = GLOW; applyTheme();
     scene = new ControllerScene();
     if (mock) { window.__scene = scene; window.__setNavMode = setNavMode; }
     scene.setAutoFocus(S.cfg?.ui?.auto_focus !== false);
@@ -199,7 +216,16 @@ function updateLite(col, raw) {
   }
 }
 const HEX = { on: '#5aa9ff', orange: '#fb923c', blue: '#f472b6' };
-const ACC = '#5aa9ff';
+let ACC = '#5aa9ff', glow = null;       // accent of the colour theme; glow = the 3D view's colours once loaded
+const THEMES = [['graphit', 'Graphit', '#5aa9ff', '#11141a'], ['tuerkis', 'Türkis', '#2dd4bf', '#0e1617'],
+  ['smaragd', 'Smaragd', '#4ade80', '#101712'], ['violett', 'Violett', '#a78bfa', '#14111c'], ['oled', 'OLED-Schwarz', '#5aa9ff', '#000000']];
+function applyTheme() {
+  const th = THEMES.find(x => x[0] === S.cfg?.ui?.theme) || THEMES[0];
+  document.documentElement.dataset.theme = th[0];
+  ACC = HEX.on = th[2];
+  if (glow) glow.on = parseInt(th[2].slice(1), 16);
+  lastLive = ''; scene?.invalidate();
+}
 // model to draw: the device's own (or the one chosen in Controller > Modell-Optik)
 function modelKind() {
   const d = curDev() || S.devices.find(x => x.connected) || S.devices[0];
@@ -219,11 +245,13 @@ function colorsFor(dev, mapping) {
   for (const t of out) if (XBOX.includes(t) || t === 'LT' || t === 'RT') col[t] = 'blue';
   for (const b of raw) {
     const part = b === 'SHARE2' ? 'SHARE' : b;
-    col[part] = (mapping[b] ?? 'NONE') === b ? 'on' : 'orange';
+    col[part] = targetOf(dev, mapping, b) === b ? 'on' : 'orange';
   }
-  for (const T of ['LT', 'RT']) if (dev.raw[T.toLowerCase()] > 8) col[T] = (mapping[T] ?? T) === T ? 'on' : 'orange';
+  for (const T of ['LT', 'RT']) if (dev.raw[T.toLowerCase()] > 8) col[T] = targetOf(dev, mapping, T) === T ? 'on' : 'orange';
   return col;
 }
+// what a pressed button does right now: the service knows (layer 2), the mapping is only the fallback
+const targetOf = (dev, mapping, b) => dev?.out.src?.[b] ?? mapping[b] ?? 'NONE';
 
 function stickOut(m, c) {
   const dz = clamp(c.deadzone, 0, 0.9), outer = clamp(c.outer, dz + 0.05, 1);
@@ -261,7 +289,7 @@ function drawStick(cv, x, y, ox, oy, c) {
 }
 
 // ---------------- navigation ----------------
-const PAGES = ['live', 'map', 'tune', 'prof', 'dev', 'set'];
+const PAGES = ['live', 'map', 'tune', 'test', 'prof', 'dev', 'set'];
 function show(page) {
   S.page = page;
   for (const b of $$('#nav button')) b.dataset.page === page ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
@@ -269,6 +297,7 @@ function show(page) {
   if (page === 'live' || page === 'map') ensureScene().then(mountScene);
   if (page === 'map') renderMap();
   if (page === 'tune') renderTune();
+  if (page === 'test') renderTest(); else stopDrift();
   if (page === 'prof') renderProf();
   if (page === 'dev') renderDev();
   if (page === 'set') renderSet();
@@ -286,6 +315,9 @@ function renderSide() {
   $('#navcount').textContent = conn.length ? conn.length : '';
   $('#sprof').textContent = S.fg.profile || S.cfg.active_profile;
   $('#sapp').textContent = S.fg.test ? 'Testmodus: Screenshot, Game Bar & Co. gesperrt' : S.fg.desktop ? 'Desktop-Maus aktiv' : S.fg.by_game ? 'Spielprofil: ' + S.fg.exe : S.fg.exe ? 'Vordergrund: ' + S.fg.exe : '';
+  const upd = S.meta.update || {}, note = $('#upd-note');
+  note.hidden = upd.state !== 'new';
+  if (upd.state === 'new') { const s = `Version ${upd.version} ist da`; if (note.dataset.v !== s) { note.dataset.v = s; note.textContent = s; } }
   const sel = $('#live-dev');
   const keys = conn.map(d => d.key).join();
   if (sel.dataset.keys !== keys) {
@@ -318,11 +350,12 @@ function frameLive() {
   lastLive = key;
   // chips: what goes out
   const chips = [];
-  const pressed = [...raw.b, ...['LT', 'RT'].filter(T => raw[T.toLowerCase()] > 8 && (mapping[T] ?? T) !== T)];
+  const pressed = [...raw.b, ...['LT', 'RT'].filter(T => raw[T.toLowerCase()] > 8 && targetOf(dev, mapping, T) !== T)];
+  const live = S.cfg.profiles[S.fg.profile] || prof();
   for (const b of pressed) {
-    const t = mapping[b] ?? 'NONE';
+    const t = targetOf(dev, mapping, b);
     if (t === b) chips.push(h('span', { class: 'chip acc' }, NAME[b]));
-    else chips.push(h('span', { class: 'chip orange' }, NAME[b], h('span', { class: 'arr' }, '→'), h('span', { style: 'color:var(--sent)' }, tname(t))));
+    else chips.push(h('span', { class: 'chip orange' }, NAME[b], h('span', { class: 'arr' }, '→'), h('span', { style: 'color:var(--sent)' }, tname(t, live))));
   }
   $('#live-chips').replaceChildren(...(chips.length ? chips : [h('span', { class: 'muted' }, 'Keine Taste gedrückt')]));
   $('#live-sub').textContent = dev ? `${dev.kind === 'ds4' ? 'DualShock 4' : 'Xbox 360'} · P${dev.slot}${playerOf(dev) ? ' – ' + playerOf(dev) : ''}${dev.pause_reason ? ' · ' + dev.pause_reason : ''}` : 'An den virtuellen Controller';
@@ -360,15 +393,19 @@ function fillProfSel() {
   }
 }
 document.addEventListener('change', e => {
-  if (e.target.matches('.profsel')) { S.edit = e.target.value; fillProfSel(); if (S.page === 'map') renderMap(); if (S.page === 'tune') renderTune(); }
+  if (e.target.matches('.profsel')) { S.edit = e.target.value; fillProfSel(); if (S.page === 'map') renderMap(); if (S.page === 'tune') renderTune(); if (S.page === 'test') renderTest(); }
 });
 
 // ---------------- mapping page ----------------
-function targetSelect(src, value) {
+function targetSelect(src, value, inherited) {
   const og = (label, list) => h('optgroup', { label }, list.map(t => h('option', { value: t }, NAME[t])));
+  const macros = Object.entries(prof().macros);
   const sel = h('select', { 'aria-label': 'Ziel für ' + NAME[src] },
+    inherited ? h('option', { value: '__INHERIT__' }, `Wie Ebene 1 (${t(tname(inherited))})`) : null,
     h('option', { value: 'NONE' }, NAME.NONE),
-    og('Xbox-Taste', XBOX), og('Trigger', ['LT', 'RT']), og('PC-Aktion', ACTIONS),
+    og('Xbox-Taste', XBOX), og('Trigger', ['LT', 'RT']),
+    macros.length ? h('optgroup', { label: 'Makros' }, macros.map(([id, m]) => h('option', { value: 'MACRO:' + id }, 'Makro: ' + m.name))) : null,
+    og('PC-Aktion', ACTIONS),
     h('optgroup', { label: 'Tastatur' },
       value.startsWith('KEY:') ? h('option', { value }, tname(value)) : null,
       h('option', { value: '__KEY__' }, 'Tastatur-Taste oder Kombination …')));
@@ -381,18 +418,38 @@ function renderMap() {
   const p = prof(), m = mappingOf(p);
   const box = $('#maplist');
   box.replaceChildren();
+  const two = S.layer === 2, shift = p.shift.key;
+  for (const b of $$('#layerseg button')) b.setAttribute('aria-pressed', String(+b.dataset.layer === S.layer));
+  const ks = $('#layer-key');
+  ks.replaceChildren(h('option', { value: '' }, 'Aus (keine Ebene 2)'), ...SHIFT_KEYS.map(k => h('option', { value: k }, NAME[k])));
+  ks.value = shift;
+  $('#layer-note').textContent = !shift ? 'Mit einer zweiten Ebene bekommt jede Taste eine zusätzliche Funktion. Wähle rechts, welche Taste du dafür hältst.'
+    : two ? 'Diese Belegung gilt, solange du die Ebenen-Taste hältst. Alles, was du nicht änderst, bleibt wie auf Ebene 1.'
+    : 'Halten schaltet auf Ebene 2. Kurzes Antippen löst weiter die normale Funktion aus.';
+  renderMacros();
   for (const [title, srcs] of GROUPS) {
     const grp = h('div', { class: 'mapgroup' }, h('h3', {}, title));
     for (const src of srcs) {
-      const sel = targetSelect(src, m[src] ?? 'NONE');
-      const changed = (m[src] ?? 'NONE') !== DEFAULT_MAP[src];
+      const own = p.shift.mapping[src], base = m[src] ?? 'NONE';
+      const sel = two ? targetSelect(src, own ?? '__INHERIT__', base) : targetSelect(src, base);
+      const changed = two ? own !== undefined : base !== DEFAULT_MAP[src];
       sel.classList.toggle('changed', changed);
+      sel.classList.toggle('inherit', two && !changed);
+      sel.disabled = two && !shift;
+      const isShift = src === shift;
+      const turboOn = p.turbo.includes(src), target = two && own ? own : base;
+      const canTurbo = !NO_TURBO.includes(src) && !isShift && !/^(ACT_|MACRO:|NONE$|XBOX$)/.test(target);
+      const turbo = canTurbo ? h('button', { class: 'btn ghost sm icon turbo' + (turboOn ? ' on' : ''), title: 'Turbo: beim Halten schnell wiederholen',
+        'aria-label': 'Turbo für ' + NAME[src], 'aria-pressed': String(turboOn),
+        onclick: () => { p.turbo = turboOn ? p.turbo.filter(x => x !== src) : [...p.turbo, src]; sendCfg(); renderMap(); $(`.maprow[data-src="${src}"] .turbo`)?.focus({ preventScroll: true }); } }, icon('bolt')) : h('span');
       const reset = h('button', { class: 'btn ghost sm icon reset' + (changed ? ' on' : ''), title: 'Auf Standard', 'aria-label': 'Auf Standard' }, icon('reset'));
       const glyph = h('div', { class: 'glyph' + (!GLYPH_ICON[src] && (GLYPH[src] || src).length > 2 ? ' wide' : ''), 'data-src': src }, GLYPH_ICON[src] ? icon(GLYPH_ICON[src]) : (GLYPH[src] || src));
       const row = h('div', { class: 'maprow', 'data-src': src }, glyph,
-        h('div', { class: 'name' }, h('b', {}, NAME[src]), SUB[src] ? h('span', {}, SUB[src]) : null), sel, reset);
+        h('div', { class: 'name' }, h('b', {}, NAME[src]), isShift ? h('span', {}, 'Halten: Ebene 2') : SUB[src] ? h('span', {}, SUB[src]) : null),
+        isShift && two ? h('span', { class: 'fixed' }, 'Schaltet diese Ebene ein') : sel, turbo, isShift && two ? h('span') : reset);
       const apply = v => {
-        if (v === DEFAULT_MAP[src]) delete p.mapping[src]; else p.mapping[src] = v;
+        if (two) { if (v === '__INHERIT__') delete p.shift.mapping[src]; else p.shift.mapping[src] = v; }
+        else if (v === DEFAULT_MAP[src]) delete p.mapping[src]; else p.mapping[src] = v;
         sendCfg(); renderMap();
       };
       sel.addEventListener('change', () => {
@@ -400,7 +457,7 @@ function renderMap() {
         sel.value = sel.dataset.prev;
         captureKeys(NAME[src]).then(v => v && apply(v));
       });
-      reset.addEventListener('click', () => apply(DEFAULT_MAP[src]));
+      reset.addEventListener('click', () => apply(two ? '__INHERIT__' : DEFAULT_MAP[src]));
       const part = src === 'SHARE2' ? 'SHARE' : ['UP', 'DOWN', 'LEFT', 'RIGHT'].includes(src) ? 'DPAD' : src;
       const focus = () => { $$('.maprow.focus').forEach(r => r.classList.remove('focus')); row.classList.add('focus'); scene?.highlight(part); };
       row.addEventListener('mouseenter', focus);
@@ -410,7 +467,9 @@ function renderMap() {
     box.append(grp);
   }
 }
-$('#map-reset').addEventListener('click', () => { prof().mapping = {}; sendCfg(); renderMap(); });
+$('#map-reset').addEventListener('click', () => { if (S.layer === 2) prof().shift.mapping = {}; else { prof().mapping = {}; prof().turbo = []; } sendCfg(); renderMap(); });
+$('#layerseg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.layer = +b.dataset.layer; renderMap(); } });
+$('#layer-key').addEventListener('change', e => { const p = prof(); p.shift.key = e.target.value; S.layer = p.shift.key ? 2 : 1; sendCfg(); renderMap(); });
 $('#maplist').addEventListener('mouseleave', () => { $$('.maprow.focus').forEach(r => r.classList.remove('focus')); scene?.highlight(null); });
 function frameMap() {
   if (S.page !== 'map') return;
@@ -421,9 +480,235 @@ function frameMap() {
   if (dev?.raw.rt > 8) raw.add('RT');
   for (const g of $$('#maplist .glyph')) {
     const s = g.dataset.src;
-    const c = raw.has(s) ? ((m[s] ?? s) === s ? 'acc' : 'orange') : out.has(s) ? 'blue' : '';
+    const c = raw.has(s) ? (targetOf(dev, m, s) === s ? 'acc' : 'orange') : out.has(s) ? 'blue' : '';
     g.className = 'glyph' + (g.classList.contains('wide') ? ' wide' : '') + (c ? ' ' + c : '');
   }
+}
+
+// ---------------- macros ----------------
+const macroMs = m => m.steps.reduce((n, s) => n + s.hold + s.wait, 0);
+const stepCount = n => n === 1 ? '1 Schritt' : n + ' Schritte';
+const secs = ms => (ms / 1000).toFixed(ms < 10000 ? 2 : 1).replace('.', getLang() === 'en' ? '.' : ',') + ' s';
+let pendingMacro = null;
+function renderMacros() {
+  const p = prof();
+  const hz = $('#turbo-hz');
+  hz.replaceChildren(slider('Wiederholungen pro Sekunde', 3, 20, 1, p.turbo_hz, v => v + '×', v => { p.turbo_hz = v; sendCfg(); }));
+  const all = Object.entries(p.macros);
+  $('#macrolist').replaceChildren(...(all.length ? all.map(([id, m]) => {
+    const on = [...new Set([...Object.entries(p.mapping), ...Object.entries(p.shift.mapping)].filter(([, t]) => t === 'MACRO:' + id).map(([s]) => s))];
+    return h('div', { class: 'li' }, h('div', { class: 'grow' }, h('b', { translate: 'no' }, m.name),
+        h('span', {}, `${stepCount(m.steps.length)} · ${secs(macroMs(m))}`, on.length ? ' · ' + on.map(s => GLYPH[s] || s).join(', ') : ' · keiner Taste zugeordnet')),
+      h('button', { class: 'btn sm ghost icon', title: 'Bearbeiten', 'aria-label': 'Bearbeiten', onclick: () => openMacro(id) }, icon('pen')),
+      h('button', { class: 'btn sm ' + (pendingMacro === id ? 'danger' : 'ghost icon'), title: 'Löschen', 'aria-label': 'Löschen', onclick: () => {
+        if (pendingMacro !== id) { pendingMacro = id; renderMacros(); setTimeout(() => { if (pendingMacro === id) { pendingMacro = null; if (S.page === 'map') renderMacros(); } }, 3000); return; }
+        pendingMacro = null; delete p.macros[id];
+        for (const map of [p.mapping, p.shift.mapping]) for (const s in map) if (map[s] === 'MACRO:' + id) delete map[s];
+        sendCfg(); renderMap();
+      } }, pendingMacro === id ? 'Wirklich löschen?' : icon('trash')));
+  }) : [h('p', { class: 'note' }, 'Noch keine Makros. Leg eins an und weise es dann links einer Taste zu.')]));
+}
+$('#macro-new').addEventListener('click', () => openMacro(null));
+
+let modal = null;            // the open dialog: { box, close, frame? } (controller navigation stays inside it)
+function openModal(content) {
+  closeModal();
+  const box = h('div', { class: 'modal' }, content);
+  modal = { box, from: document.activeElement };
+  document.body.append(box);
+}
+// on the document (the focus may be anywhere) and in the capture phase, so an open list or key prompt goes first
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && modal && !picker && !keycap && !e.defaultPrevented) { e.preventDefault(); closeModal(); }
+}, true);
+function closeModal() {
+  if (!modal) return;
+  const m = modal; modal = null;
+  m.box.remove();
+  if (pad.on && m.from?.isConnected) m.from.focus();
+}
+
+// A step presses its buttons together for `hold` ms, then waits `wait` ms. Recording cuts what is pressed on the
+// controller into such steps, so overlapping presses (down, down + right, right) are played back as they were.
+const MACRO_MAX_MS = 30000, MACRO_MAX_STEPS = 64;
+function openMacro(id) {
+  const src = id ? prof().macros[id] : null;
+  const m = src ? structuredClone(src) : { name: '', steps: [] };
+  let rec = null;
+  const name = h('input', { type: 'text', value: m.name, placeholder: 'Name, z. B. Spezialangriff', maxlength: '30', spellcheck: 'false' });
+  const list = h('div', { class: 'me-list' });
+  const info = h('span', { class: 'ac-status' });
+  const recBtn = h('button', { class: 'btn' }, icon('rec'), h('span', {}, 'Vom Controller aufnehmen'));
+  const add = h('button', { class: 'btn' }, icon('plus'), 'Schritt');
+  const save = h('button', { class: 'btn primary' }, 'Speichern');
+  const num = (st, k, lo) => { const i = h('input', { type: 'number', min: lo, max: 5000, step: 10, value: st[k], 'aria-label': k === 'hold' ? 'Halten (ms)' : 'Pause (ms)' });
+    i.addEventListener('change', () => { st[k] = Math.round(clamp(+i.value || 0, lo, 5000)); i.value = st[k]; foot(); }); return i; };
+  const foot = () => {
+    const ms = macroMs(m), bad = ms > MACRO_MAX_MS;
+    info.textContent = rec ? 'Aufnahme läuft: Drück die Tasten auf dem Controller.' : bad ? 'Zu lang: höchstens 30 Sekunden.' : `${stepCount(m.steps.length)} · ${secs(ms)}`;
+    save.disabled = !!rec || bad || !m.steps.length;
+    add.disabled = !!rec || m.steps.length >= MACRO_MAX_STEPS;
+  };
+  const render = () => {
+    list.replaceChildren(...(m.steps.length ? [h('div', { class: 'me-row cap' }, h('span'), h('span', {}, 'Tasten'), h('span', {}, 'Halten (ms)'), h('span', {}, 'Pause (ms)'), h('span'), h('span'))]
+      : [h('div', { class: 'ac-empty' }, 'Nimm die Tastenfolge vom Controller auf oder füge Schritte von Hand hinzu.')]),
+    ...m.steps.map((st, i) => {
+      const plus = h('select', { 'aria-label': 'Taste hinzufügen', title: 'Taste hinzufügen' }, h('option', { value: '', disabled: true }, ''),
+        h('optgroup', { label: 'Xbox-Taste' }, XBOX.map(t => h('option', { value: t }, NAME[t]))), h('optgroup', { label: 'Trigger' }, ['LT', 'RT'].map(t => h('option', { value: t }, t))),
+        h('optgroup', { label: 'Tastatur' }, h('option', { value: '__KEY__' }, 'Tastatur-Taste oder Kombination …')));
+      plus.value = '';
+      const put = v => { if (v && !st.keys.includes(v) && st.keys.length < 6) st.keys.push(v); render(); };
+      plus.addEventListener('change', () => { const v = plus.value; if (v === '__KEY__') captureKeys('Makro').then(put); else put(v); });
+      return h('div', { class: 'me-row' }, h('span', { class: 'no' }, i + 1),
+        h('div', { class: 'me-keys' }, ...st.keys.map(k => h('button', { class: 'chip', title: 'Entfernen', onclick: () => { st.keys = st.keys.filter(x => x !== k); render(); } }, tname(k))), plus),
+        num(st, 'hold', 20), num(st, 'wait', 0),
+        h('button', { class: 'btn sm ghost icon', title: 'Nach oben', 'aria-label': 'Nach oben', disabled: i === 0, onclick: () => { m.steps.splice(i - 1, 0, m.steps.splice(i, 1)[0]); render(); } }, icon('up')),
+        h('button', { class: 'btn sm ghost icon', title: 'Entfernen', 'aria-label': 'Entfernen', onclick: () => { m.steps.splice(i, 1); render(); } }, icon('trash')));
+    }));
+    foot();
+  };
+  const stopRec = () => {
+    if (!rec) return;
+    rec = null; modal.frame = null;
+    const last = m.steps.at(-1); if (last) last.wait = 0;
+    recBtn.classList.remove('rec'); recBtn.lastChild.textContent = 'Vom Controller aufnehmen'; render();
+  };
+  recBtn.addEventListener('click', () => {
+    if (rec) return stopRec();
+    if (!curDev()) { info.textContent = 'Kein Controller verbunden'; return; }
+    setNavMode(false);
+    rec = { keys: '', t: 0 }; m.steps = []; recBtn.classList.add('rec'); recBtn.lastChild.textContent = 'Aufnahme beenden'; render();
+    modal.frame = () => {
+      const dev = curDev(); if (!dev) return stopRec();
+      const now = performance.now(), down = new Set(dev.raw.b);
+      for (const T of ['LT', 'RT']) if (dev.raw[T.toLowerCase()] > 127) down.add(T);
+      const keys = MACRO_KEYS.filter(k => k !== 'XBOX' && down.has(k)).join();
+      if (keys === rec.keys) return;
+      const dt = Math.round((now - rec.t) / 5) * 5, last = m.steps.at(-1);
+      if (last) { if (rec.keys) last.hold = clamp(dt, 20, 5000); else last.wait = clamp(dt, 0, 5000); }
+      if (m.steps.length >= MACRO_MAX_STEPS) return stopRec();
+      if (keys) m.steps.push({ keys: keys.split(','), hold: 60, wait: 0 });
+      rec.keys = keys; rec.t = now; render(); list.scrollTop = list.scrollHeight;
+    };
+  });
+  add.addEventListener('click', () => { m.steps.push({ keys: ['A'], hold: 60, wait: 60 }); render(); list.scrollTop = list.scrollHeight; });
+  save.addEventListener('click', () => {
+    const p = prof();
+    let key = id;
+    if (!key) { let i = 1; while (p.macros['m' + i]) i++; key = 'm' + i; }
+    p.macros[key] = { name: name.value.trim() || `${t('Makro')} ${Object.keys(p.macros).length + 1}`, steps: m.steps };
+    sendCfg(); closeModal(); renderMap();
+  });
+  openModal(h('div', { class: 'me', role: 'dialog', 'aria-label': 'Makro bearbeiten' },
+    h('div', { class: 'me-head' }, h('h3', {}, id ? 'Makro bearbeiten' : 'Neues Makro'), name),
+    list,
+    h('div', { class: 'me-foot' }, recBtn, add, info, h('div', { class: 'grow' }), h('button', { class: 'btn ghost', onclick: closeModal }, 'Abbrechen'), save)));
+  render();
+  name.focus();
+}
+
+// ---------------- controller test ----------------
+// Works on the raw values of the controller (before deadzone and curve), so it shows the hardware itself.
+const BINS = 36, DRIFT_MS = 3000;
+const newStick = () => ({ rim: new Array(BINS).fill(0), drift: null, moved: false });
+const T = { left: newStick(), right: newStick(), seen: new Set(), lt: 0, rt: 0, drift: 0, sig: '' };
+const TEST_BTNS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'LS', 'RS', 'VIEW', 'MENU', 'XBOX', 'SHARE'];
+const TEST_NAME = { LS: 'L3', RS: 'R3', XBOX: 'Xbox', SHARE: 'Share', UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
+function stickVerdict(s) {
+  const done = s.rim.every(v => v > 0.5), lo = Math.min(...s.rim);
+  return { done, share: s.rim.filter(v => v > 0.5).length / BINS, lo,
+    dz: s.drift === null ? null : clamp(Math.ceil((s.drift + 0.02) * 100) / 100, 0.03, 0.4),
+    outer: done ? clamp(Math.floor(Math.min(lo, 1) * 100 - 1) / 100, 0.6, 1) : null };
+}
+function renderTest() {
+  fillProfSel();
+  const p = prof();
+  $('#test-sticks').replaceChildren(...[['left', 'Linker Stick'], ['right', 'Rechter Stick']].map(([key, title]) => {
+    const row = (k, label) => [h('dt', {}, label), h('dd', { 'data-t': `${key}-${k}` }, '–')];
+    return h('div', { class: 'panel' }, h('h2', { style: 'margin-bottom:12px' }, title), h('div', { class: 'tstick' },
+      h('canvas', { id: 'tcv-' + key }),
+      h('div', {}, h('dl', {}, ...row('drift', 'Drift in Ruhe'), ...row('share', 'Rand abgefahren'), ...row('lo', 'Kleinster Ausschlag am Rand'), ...row('dz', 'Vorschlag: Totzone innen'), ...row('outer', 'Vorschlag: Volle Auslenkung ab')),
+        h('p', { class: 'verdict', 'data-t': key + '-text' }),
+        h('button', { class: 'btn', 'data-t': key + '-apply', disabled: true, onclick: () => {
+          const v = stickVerdict(T[key]);
+          if (v.dz !== null) p[key].deadzone = v.dz;
+          if (v.outer !== null) p[key].outer = v.outer;
+          sendCfg(); T.sig = ''; toast(`Für „${S.edit}“ übernommen`);
+        } }, icon('check'), 'Vorschlag übernehmen'))));
+  }));
+  $('#test-btns').replaceChildren(...TEST_BTNS.map(b => h('span', { class: 'tbtn', 'data-b': b }, icon('check'), TEST_NAME[b] || NAME[b])));
+  $('#test-trigs').replaceChildren(...['LT', 'RT'].map(k => h('div', { class: 'trig' }, h('b', {}, k),
+    h('div', { class: 'bar' }, h('i', { class: 'raw', id: 'tt-max-' + k }), h('i', { class: 'out', id: 'tt-now-' + k })), h('output', { id: 'tt-out-' + k }))));
+  T.sig = '';
+}
+function stopDrift(text = '') { if (T.drift) { T.drift = 0; $('#test-drift').disabled = false; } $('#test-state').textContent = text; }
+$('#test-drift').addEventListener('click', () => {
+  if (!curDev()) return stopDrift('Kein Controller verbunden');
+  setNavMode(false);           // from here on the buttons are being tested, not used to navigate
+  for (const k of ['left', 'right']) { T[k].drift = 0; T[k].moved = false; }
+  T.drift = performance.now() + DRIFT_MS; $('#test-drift').disabled = true;
+});
+$('#test-reset').addEventListener('click', () => { stopDrift(); Object.assign(T, { left: newStick(), right: newStick(), seen: new Set(), lt: 0, rt: 0, sig: '' }); });
+function frameTest() {
+  if (S.page !== 'test') return;
+  const dev = curDev(), raw = dev?.raw || { b: [], lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 };
+  const left = T.drift - performance.now();
+  if (T.drift && !dev) { T.left.drift = T.right.drift = null; stopDrift('Kein Controller verbunden'); }
+  else if (T.drift && left <= 0) {
+    const moved = ['left', 'right'].filter(k => T[k].moved);
+    for (const k of moved) T[k].drift = null;
+    stopDrift(moved.length ? 'Ein Stick wurde bewegt. Bitte loslassen und nochmal messen.' : 'Drift gemessen. Jetzt beide Sticks am Rand kreisen.');
+  } else if (T.drift) $('#test-state').textContent = `Sticks nicht berühren … ${Math.ceil(left / 1000)}`;
+  for (const [key, x, y] of [['left', raw.lx, raw.ly], ['right', raw.rx, raw.ry]]) {
+    const s = T[key], r = Math.hypot(x, y);
+    if (T.drift) { s.drift = Math.max(s.drift, r); if (r > 0.35) s.moved = true; }
+    if (r > 0.5) { const i = Math.floor((Math.atan2(y, x) / (2 * Math.PI) + 1) * BINS) % BINS; s.rim[i] = Math.max(s.rim[i], r); }
+    drawRim($('#tcv-' + key), s, x, y);
+  }
+  T.lt = Math.max(T.lt, raw.lt); T.rt = Math.max(T.rt, raw.rt);
+  const now = new Set(raw.b.map(b => b === 'SHARE2' ? 'SHARE' : b));
+  for (const k of ['LT', 'RT']) if (raw[k.toLowerCase()] > 200) now.add(k);
+  now.forEach(b => T.seen.add(b));
+  const sig = JSON.stringify([[...now], T.seen.size, T.lt, T.rt, raw.lt, raw.rt, T.left, T.right, !!T.drift, S.edit]);
+  if (sig === T.sig) return;
+  T.sig = sig;
+  for (const e of $$('#test-btns .tbtn')) e.className = 'tbtn' + (T.seen.has(e.dataset.b) ? ' done' : '') + (now.has(e.dataset.b) ? ' now' : '');
+  const n = TEST_BTNS.filter(b => T.seen.has(b)).length;
+  $('#test-count').textContent = n === TEST_BTNS.length ? 'Alle Tasten funktionieren.' : `${n} von ${TEST_BTNS.length} geprüft. Drück jede Taste einmal, LT und RT ganz durch.`;
+  for (const k of ['LT', 'RT']) {
+    const v = raw[k.toLowerCase()] / 255, max = T[k.toLowerCase()] / 255;
+    $('#tt-max-' + k).style.width = max * 100 + '%'; $('#tt-now-' + k).style.width = v * 100 + '%';
+    $('#tt-out-' + k).textContent = `${pct(v)} · max. ${pct(max)}`;
+  }
+  for (const key of ['left', 'right']) {
+    const s = T[key], v = stickVerdict(s), set = (k, text, cls = '') => { const e = $(`[data-t="${key}-${k}"]`); e.textContent = text; e.className = cls; };
+    const known = s.drift !== null && !T.drift;
+    set('drift', known ? pct(s.drift) : '–', known ? (s.drift <= 0.08 ? 'good' : 'bad') : '');
+    set('share', pct(v.share)); set('lo', v.done ? pct(v.lo) : '–', v.done ? (v.lo >= 0.95 ? 'good' : 'bad') : '');
+    set('dz', known ? pct(v.dz) : '–'); set('outer', v.done ? pct(v.outer) : '–');
+    const text = [];
+    if (known) text.push(s.drift <= 0.03 ? 'Der Stick ruht sauber in der Mitte.' : s.drift <= 0.08 ? 'Leichte Abweichung, völlig normal. Die Totzone fängt sie ab.' : 'Deutlicher Drift: ohne größere Totzone bewegt sich im Spiel etwas von allein.');
+    if (v.done) text.push(v.lo >= 0.95 ? 'Der Stick erreicht rundum den vollen Ausschlag.' : 'Der Stick kommt nicht überall ganz an den Rand. Der Vorschlag gleicht das aus.');
+    $(`[data-t="${key}-text"]`).replaceChildren(...text.map(x => h('span', {}, x + ' ')));
+    $(`[data-t="${key}-apply"]`).disabled = !(known || v.done);
+  }
+}
+function drawRim(cv, s, x, y) {
+  if (!cv) return;
+  const [g, w, hh, dpr] = fitCanvas(cv);
+  const cx = w / 2, cy = hh / 2, R = Math.min(w, hh) / 2 / 1.12 - 4 * dpr;     // room for values a little beyond the circle
+  const at = (i, r) => { const a = (i + 0.5) / BINS * 2 * Math.PI; return [cx + Math.cos(a) * r * R, cy - Math.sin(a) * r * R]; };
+  g.clearRect(0, 0, w, hh);
+  g.fillStyle = '#0b0d11'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  g.strokeStyle = '#3a414e'; g.lineWidth = dpr; g.stroke();
+  g.strokeStyle = '#1f242e'; g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
+  g.strokeStyle = ACC; g.lineWidth = 2.5 * dpr; g.lineCap = 'round';
+  for (let i = 0; i < BINS; i++) {
+    const a = s.rim[i], b = s.rim[(i + 1) % BINS];
+    if (a > 0.5 && b > 0.5) { g.beginPath(); g.moveTo(...at(i, Math.min(a, 1.1))); g.lineTo(...at(i + 1, Math.min(b, 1.1))); g.stroke(); }
+  }
+  if (s.drift !== null) { g.fillStyle = 'rgba(251,146,60,.28)'; g.beginPath(); g.arc(cx, cy, Math.max(2 * dpr, s.drift * R), 0, 7); g.fill(); }
+  g.fillStyle = '#e8ebf0'; g.beginPath(); g.arc(cx + x * R, cy - y * R, 5 * dpr, 0, 7); g.fill();
 }
 
 // ---------------- tuning page ----------------
@@ -549,6 +834,10 @@ function renderProf() {
         let n = `${name} ${copy}`, i = 2; while (S.cfg.profiles[n]) n = `${name} ${copy} ${i++}`;
         S.cfg.profiles[n] = structuredClone(S.cfg.profiles[name]); sendCfg(); renderProf();
       } }, icon('copy')),
+      h('button', { class: 'btn sm ghost icon', title: 'Als Datei speichern', 'aria-label': 'Als Datei speichern', onclick: async () => {
+        const file = await api?.save_profile?.(name, S.cfg.profiles[name], t('PadRelay Profil'));
+        if (file) toast(`Gespeichert: ${file}`); else if (file === null) toast('Speichern fehlgeschlagen');
+      } }, icon('save')),
       Object.keys(S.cfg.profiles).length > 1 ? h('button', {
         class: 'btn sm ' + (pendingDelete === name ? 'danger' : 'ghost icon'), title: 'Löschen', 'aria-label': 'Löschen',
         onclick: () => {
@@ -706,9 +995,51 @@ function renameProfile(old, nameEl) {
 $('#prof-new').addEventListener('click', () => {
   const n = $('#prof-name').value.trim() || t('Profil') + ' ' + (Object.keys(S.cfg.profiles).length + 1);
   if (S.cfg.profiles[n]) return;
-  S.cfg.profiles[n] = { mapping: {}, left: { ...STICK_DEF }, right: { ...STICK_DEF }, lt: { ...TRIG_DEF }, rt: { ...TRIG_DEF } };
-  $('#prof-name').value = ''; S.edit = n; sendCfg(); renderProf();
+  S.cfg.profiles[n] = newProfile(TEMPLATES.find(x => x[0] === $('#prof-tpl').value)?.[3]);
+  $('#prof-name').value = ''; $('#prof-tpl').value = ''; $('#tpl-note').textContent = ''; S.edit = n; sendCfg(); renderProf();
 });
+$('#prof-tpl').replaceChildren(...TEMPLATES.map(([v, label]) => h('option', { value: v }, label)));
+let tplName = '';
+$('#prof-tpl').addEventListener('change', e => {
+  const [v, , note] = TEMPLATES.find(x => x[0] === e.target.value), name = $('#prof-name');
+  $('#tpl-note').textContent = note;
+  if (!name.value.trim() || name.value === tplName) name.value = tplName = v ? freeName(t(v)) : '';
+});
+const freeName = n => { let out = n, i = 2; while (S.cfg.profiles[out]) out = `${n} ${i++}`; return out; };
+
+// A profile file can come from anybody. Keyboard keys in it would be pressed on this PC, so they are listed
+// first and can be left out.
+const profileKeys = p => [...new Set([...Object.values(p.mapping), ...Object.values(p.shift.mapping),
+  ...Object.values(p.macros).flatMap(m => m.steps.flatMap(s => s.keys))].filter(t => t.startsWith('KEY:')))];
+function withoutKeys(p) {
+  const q = structuredClone(p);
+  for (const map of [q.mapping, q.shift.mapping]) for (const s in map) if (map[s].startsWith('KEY:')) delete map[s];
+  for (const m of Object.values(q.macros)) for (const s of m.steps) s.keys = s.keys.filter(k => !k.startsWith('KEY:'));
+  return q;
+}
+$('#prof-load').addEventListener('click', async () => {
+  const r = await api?.load_profile?.(t('PadRelay Profil'), t('Alle Dateien (*.*)'));
+  if (!r) return;
+  if (r.error) return toast('Das ist keine gültige Profildatei');
+  openImport(r.name, r.profile);
+});
+function openImport(name, p) {
+  const keys = profileKeys(p), nShift = Object.keys(p.shift.mapping).length, nMacro = Object.keys(p.macros).length;
+  const take = q => { const n = freeName(name); S.cfg.profiles[n] = q; S.edit = n; sendCfg(); closeModal(); renderProf(); toast(`Profil „${n}“ hinzugefügt`); };
+  openModal(h('div', { class: 'kc', role: 'dialog', 'aria-label': 'Profil übernehmen' },
+    h('h3', {}, `Profil „${name}“ übernehmen?`),
+    h('ul', { class: 'imp-list' }, h('li', {}, `Umbelegte Tasten: ${Object.keys(p.mapping).length}`),
+      p.shift.key ? h('li', {}, `Belegungen auf Ebene 2: ${nShift}`) : null,
+      p.turbo.length ? h('li', {}, `Tasten mit Turbo: ${p.turbo.length}`) : null,
+      nMacro ? h('li', {}, `Makros: ${nMacro}`) : null,
+      h('li', {}, 'Einstellungen für Sticks und Trigger')),
+    keys.length ? h('div', { class: 'callout warn imp-warn' }, icon('warn'), h('p', {}, h('b', {}, 'Dieses Profil drückt Tasten auf deiner Tastatur.'), ' Übernimm sie nur, wenn du der Quelle vertraust: ',
+      ...keys.slice(0, 12).flatMap((k, i) => [i ? ', ' : '', h('code', {}, keyCombo(k).map(vkName).join(' + '))]), keys.length > 12 ? ' …' : '')) : null,
+    h('div', { class: 'kc-btns' }, h('button', { class: 'btn ghost', onclick: closeModal }, 'Abbrechen'),
+      keys.length ? h('button', { class: 'btn', onclick: () => take(p) }, 'Mit Tastatur') : null,
+      h('button', { class: 'btn primary', onclick: () => take(keys.length ? withoutKeys(p) : p) }, keys.length ? 'Ohne Tastatur übernehmen' : 'Übernehmen'))));
+  $('.modal .btn.primary').focus();
+}
 $('#sw-auto').addEventListener('change', e => { S.cfg.auto_profile = e.target.checked; sendCfg(); });
 $('#sw-desk').addEventListener('change', e => { S.cfg.desktop_mode = e.target.checked; sendCfg(); });
 $('#r-dspeed').addEventListener('input', e => { S.cfg.desktop_speed = +e.target.value; $('#o-dspeed').textContent = (+e.target.value).toFixed(1) + '×';
@@ -788,8 +1119,8 @@ function renderDev() {
           h('div', { class: 'metric', title: 'Halber Meldungsabstand + Jitter + Bluetooth-Funkintervall (~3,75 ms) + Verarbeitung in PadRelay (~1 ms). Eine Schätzung, keine Messung.' }, h('b', { 'data-tel': 'lat' }, '–'), h('span', {}, 'Geschätzte Verzögerung')),
           cv,
           h('div', { class: 'tel-legend' },
-            h('span', {}, h('i', { style: 'background:var(--acc)' }), h('b', {}, 'Blau: Meldungen pro Sekunde'), ' – wie oft der Controller Daten schickt. Hoch und gleichmäßig ist gut.'),
-            h('span', {}, h('i', { style: 'background:#fb923c' }), h('b', {}, 'Orange: Jitter'), ' – wie stark die Abstände schwanken. Niedrig ist gut.'),
+            h('span', {}, h('i', { style: 'background:var(--acc)' }), h('b', {}, 'Meldungen pro Sekunde'), ' – wie oft der Controller Daten schickt. Hoch und gleichmäßig ist gut.'),
+            h('span', {}, h('i', { style: 'background:#fb923c' }), h('b', {}, 'Jitter'), ' – wie stark die Abstände schwanken. Niedrig ist gut.'),
             h('span', { class: 'dim' }, 'Verlauf der letzten 60 Sekunden, links alt, rechts jetzt.'))),
         h('p', { class: 'note', style: 'margin-top:10px;font-size:12.5px' }, 'Akkustand und Gyro: Der G7 Pro sendet beides über Bluetooth nicht (jede Meldung enthält nur Sticks, Tasten und Trigger). Dafür braucht es den Dongle oder das Kabel.')));
   }));
@@ -875,6 +1206,19 @@ function pathParts(p) {
 function renderSet() {
   $('#sw-autostart').checked = S.autostart;
   $('#sw-lite').checked = !!S.cfg.ui.lite;
+  const ov = S.cfg.overlay;
+  for (const e of $$('[data-ov]')) e.checked = ov[e.dataset.ov];
+  $('#ov-more').classList.toggle('off', !ov.on);
+  for (const e of $$('#ov-more input, #ov-more select, #ov-more button')) e.disabled = !ov.on;
+  $('#ov-pos').value = ov.pos;
+  $('#themes').replaceChildren(...THEMES.map(([k, label, c, b]) => h('button', { class: 'theme', 'aria-pressed': String(S.cfg.ui.theme === k), style: `--tc:${c};--tb:${b}`,
+    onclick: () => { S.cfg.ui.theme = k; applyTheme(); sendCfg(); renderSet(); if (pad.on) $('#themes [aria-pressed="true"]').focus(); } }, h('i'), label)));
+  const u = S.meta.update || {};
+  $('#sw-upd').checked = S.cfg.check_updates;
+  $('#upd-state').textContent = { checking: 'Suche läuft …', current: 'Du hast die neueste Version.', new: `Version ${u.version} ist da. Du hast ${S.version}.`,
+    error: 'Die Suche hat nicht geklappt. Bist du online?' }[u.state] || 'Noch nicht gesucht.';
+  $('#upd-check').disabled = u.state === 'checking';
+  $('#upd-open').hidden = u.state !== 'new';
   $('#about').replaceChildren(
     h('dt', {}, 'Version'), h('dd', { class: 'mono' }, S.version + (mock ? ' (Vorschau ohne Dienst)' : '')),
     h('dt', {}, 'Einstellungen'), h('dd', { class: 'mono path', title: S.configPath || '' }, ...pathParts(S.configPath)),
@@ -882,6 +1226,13 @@ function renderSet() {
 }
 $('#sw-autostart').addEventListener('change', e => send(['autostart', e.target.checked]));
 $('#sw-lite').addEventListener('change', e => setLite(e.target.checked));
+for (const e of $$('[data-ov]')) e.addEventListener('change', () => { S.cfg.overlay[e.dataset.ov] = e.checked; sendCfg(); renderSet(); });
+$('#ov-pos').addEventListener('change', e => { S.cfg.overlay.pos = e.target.value; sendCfg(); });
+$('#ov-test').addEventListener('click', () => setTimeout(() => send(['overlay_test']), 160));     // after a pending settings change
+$('#sw-upd').addEventListener('change', e => { S.cfg.check_updates = e.target.checked; sendCfg(); if (e.target.checked) send(['check_update']); });
+$('#upd-check').addEventListener('click', () => send(['check_update']));
+$('#upd-open').addEventListener('click', () => send(['open_release']));
+$('#upd-note').addEventListener('click', () => send(['open_release']));
 $('#cap-settings').addEventListener('click', () => send(['capture_settings']));
 $('#open-cfg').addEventListener('click', () => send(['open_config_folder']));
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) send(['action', b.dataset.act]); });
@@ -1052,7 +1403,7 @@ function setNavMode(on) {
 // a slider is only changed after A was pressed on it ("editing"); A or B ends that
 function endEdit() { pad.edit?.classList.remove('editing'); pad.edit = null; }
 function focusables() {
-  const root = appModal ? [appModal.box] : slotPop ? [slotPop.el] : [$('#nav'), $('#p-' + S.page)];
+  const root = modal ? [modal.box] : appModal ? [appModal.box] : slotPop ? [slotPop.el] : [$('#nav'), $('#p-' + S.page)];
   return root.flatMap(r => $$('button, select, input, [data-nav]', r))
     .filter(e => !e.disabled && e.offsetParent !== null && !e.closest('[hidden]') && e.getClientRects().length);
 }
@@ -1082,6 +1433,7 @@ function adjust(el, d) {
 }
 function padFrame() {
   const dev = curDev();
+  if (modal?.frame) { modal.frame(); pad.prev = new Set(dev?.raw.b || []); return; }     // recording a macro
   const focused = document.hasFocus() || window.__padTest;
   if ((mock && !window.__padTest) || !dev || !focused) {
     pad.prev = new Set(dev?.raw.b || []); pad.holdT0 = 0;
@@ -1118,7 +1470,7 @@ function padFrame() {
   if (pad.lb) {
     if (held.has('LB')) { if (Math.hypot(r.rx, r.ry) > 0.3) pad.lb.used = true; }
     else {
-      const tap = !pad.lb.used && S.page === 'live' && !picker && !keycap && !pad.edit;
+      const tap = !pad.lb.used && S.page === 'live' && !picker && !keycap && !modal && !pad.edit;
       pad.lb = null;
       if (tap) { show(PAGES[(PAGES.indexOf(S.page) - 1 + PAGES.length) % PAGES.length]); $('#nav [aria-current]')?.focus(); }
     }
@@ -1142,6 +1494,7 @@ function padFrame() {
     const el = document.activeElement;
     if (keycap) { if (b === 'A') keycap.ok(); else if (b === 'B') keycap.cancel(); continue; }
     if (picker) { if (b === 'A') picker.choose(); else if (b === 'B') closePicker(); continue; }
+    if (modal && b === 'B' && !pad.edit) { closeModal(); continue; }
     if (appModal && b === 'B' && !pad.edit) { closeAppChooser(); continue; }
     if (slotPop && b === 'B' && !pad.edit) { closeSlotPop(); continue; }
     if (b === 'A') {
@@ -1154,7 +1507,7 @@ function padFrame() {
       if (pad.edit) endEdit();
       else if (el && $('#main').contains(el)) $('#nav [aria-current]')?.focus();
       else setNavMode(false);
-    } else if (picker || keycap || pad.edit) {
+    } else if (picker || keycap || modal || pad.edit) {
       // no page switching while something is open
     } else if (b === 'LB' && S.page === 'live') {
       pad.lb = { used: false };            // decided on release: tap = page, hold + right stick = turn model
@@ -1182,16 +1535,16 @@ function onHello(hello) {
   S.cfg = hello.cfg; S.autostart = hello.autostart; S.version = hello.version; S.fg = hello.fg || S.fg;
   S.recent = hello.recent || []; S.apps = null; send(['list_apps', false]); S.meta = hello.meta || {}; S.configPath = hello.config_path || '';
   S.edit = S.fg.profile || S.cfg.active_profile;
-  applyLang();
+  applyLang(); applyTheme();
   $('#ver').textContent = 'v' + S.version + ' · Bluetooth → Xbox';
   $('#t-auto').setAttribute('aria-pressed', S.cfg.ui.auto_focus !== false);
   show('live');
 }
 function onEvent(ev) {
   const [kind, a, b] = ev;
-  if (kind === 'cfg') { S.cfg = a; applyLang(); if (!S.cfg.profiles[S.edit]) S.edit = S.cfg.active_profile; rerender(); }
+  if (kind === 'cfg') { S.cfg = a; applyLang(); applyTheme(); if (!S.cfg.profiles[S.edit]) S.edit = S.cfg.active_profile; rerender(); }
   else if (kind === 'fg') { const changed = a.profile !== S.fg.profile; S.fg = a; S.recent = b || S.recent; if (S.page === 'prof') renderProf(); if (changed && (S.page === 'map' || S.page === 'tune')) fillProfSel(); }
-  else if (kind === 'meta') { S.meta = a; if (S.page === 'dev') renderDev(); }
+  else if (kind === 'meta') { S.meta = a; if (S.page === 'dev') renderDev(); if (S.page === 'set') renderSet(); }
   else if (kind === 'autostart') { S.autostart = a; if (S.page === 'set') renderSet(); }
   else if (kind === 'paused_all') { S.meta.paused_all = a; if (S.page === 'dev') renderDev(); }
   else if (kind === 'apps') { S.apps = a; S.appsScanning = !!b; appModal?.render(); if (S.page === 'prof') renderProf(); }
@@ -1205,7 +1558,7 @@ function applyLang() {
   if (sel) sel.value = getLang();
 }
 $('#sel-lang').addEventListener('change', e => { S.cfg.ui.lang = e.target.value; setLang(e.target.value); sendCfg(); renderSet(); });
-function rerender() { if (S.page === 'map') renderMap(); if (S.page === 'tune') renderTune(); if (S.page === 'prof') renderProf(); if (S.page === 'dev') renderDev(); if (S.page === 'set') renderSet(); }
+function rerender() { if (S.page === 'map') renderMap(); if (S.page === 'tune') renderTune(); if (S.page === 'test') renderTest(); if (S.page === 'prof') renderProf(); if (S.page === 'dev') renderDev(); if (S.page === 'set') renderSet(); }
 
 let devSig = '';
 async function tick() {
@@ -1220,7 +1573,7 @@ async function tick() {
     }
     if (r.latest.telemetry) { S.tel = r.latest.telemetry; if (S.page === 'dev') paintTel(); }
     renderSide();
-    frameLive(); frameMap(); frameTune(); padFrame();
+    frameLive(); frameMap(); frameTune(); frameTest(); padFrame();
   } catch (e) { console.error(e); }
   if (document.hidden) { delay = 500; if (scene) scene.paused = true; }
   else { if (scene) { scene.paused = false; scene.idle = !document.hasFocus(); } if (!document.hasFocus()) delay = 60; }
@@ -1244,13 +1597,15 @@ setTimeout(() => { if (!window.pywebview) go(); }, 700);
 // Preview without the service (opened in a normal browser): animated demo data.
 function makeMock() {
   mock = true;
-  const prof = () => ({ mapping: {}, left: { ...STICK_DEF }, right: { ...STICK_DEF }, lt: { ...TRIG_DEF }, rt: { ...TRIG_DEF } });
-  const cfg = { version: 2, profiles: { Standard: prof(), Shooter: { ...prof(), mapping: { RB: 'RT', SHARE2: 'ACT_RECORD_THAT' } } },
+  const cfg = { version: 2, profiles: { Standard: newProfile(), Shooter: { ...newProfile(TEMPLATES[1][3]), mapping: { RB: 'RT', SHARE2: 'ACT_RECORD_THAT', Y: 'MACRO:m1' },
+      shift: { key: 'LS', mapping: { A: 'KEY:17+83', UP: 'ACT_NEXT_PROFILE' } }, turbo: ['X'],
+      macros: { m1: { name: 'Combo', steps: [{ keys: ['DOWN'], hold: 60, wait: 0 }, { keys: ['DOWN', 'RIGHT'], hold: 60, wait: 0 }, { keys: ['X'], hold: 80, wait: 0 }] } } } },
+    overlay: { on: true, pos: 'top', profile: true, controller: true, status: true }, check_updates: false,
     active_profile: 'Standard', games: { 'zenlesszonezero.exe': 'Shooter' }, auto_profile: true, desktop_mode: false,
-    desktop_speed: 1, pause_on_wired: true, slots: [], devices: {}, ui: { lite: false, lang: window.__lang || '' } };
+    desktop_speed: 1, pause_on_wired: true, slots: [], devices: {}, ui: { lite: false, theme: 'graphit', lang: window.__lang || '' } };
   const hist = [];
   return {
-    init: async () => ({ cfg, autostart: false, version: '0.5.2', fg: { exe: 'explorer.exe', profile: 'Standard', desktop: false, by_game: false },
+    init: async () => ({ cfg, autostart: false, version: '0.6.0', fg: { exe: 'explorer.exe', profile: 'Standard', desktop: false, by_game: false },
       recent: ['zenlesszonezero.exe', 'steam.exe', 'firefox.exe'], meta: { wired: [], paused_all: false, vigem_error: '', hidhide: { installed: true, active: true } }, config_path: '%APPDATA%\\PadRelay\\config.json' }),
     poll: async () => {
       const t = performance.now() / 1000;
@@ -1280,6 +1635,8 @@ function makeMock() {
         { name: 'Mozilla Firefox', exes: ['firefox.exe'], kind: 'app', source: 'Installiert', path: '' },
       ], false]), 300);
     },
+    save_profile: async n => n + '.padrelay',
+    load_profile: async () => window.__import || { name: 'Shooter', profile: structuredClone(cfg.profiles.Shooter) },
     pick_exe: async () => 'C:\\Games\\Test\\TestGame.exe',
     close: () => {},
   };

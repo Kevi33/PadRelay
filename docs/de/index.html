@@ -30,7 +30,7 @@
   "operatingSystem": "Windows 10, Windows 11",
   "applicationCategory": "GameApplication",
   "description": "Nutzt den GameSir G7 Pro per Bluetooth als Xbox-360-Controller (XInput) unter Windows, mit Tastenbelegung, Stick- und Trigger-Einstellungen und Profilen pro Spiel.",
-  "softwareVersion": "0.5.2",
+  "softwareVersion": "0.6.0",
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://kevi33.github.io/PadRelay/de/",
   "downloadUrl": "https://github.com/Kevi33/PadRelay/releases/latest",
@@ -95,6 +95,9 @@
         <div class="card"><h3>Bis zu 8 Controller</h3><p>Spielerplätze P1–P8. P1–P4 sind Xbox-Controller, P5–P8 werden automatisch DualShock 4.</p></div>
         <div class="card"><h3>3D-Live-Ansicht</h3><p>Zeigt, was du drückst und was beim Spiel ankommt, dazu Berichte pro Sekunde, Jitter und geschätzte Latenz.</p></div>
         <div class="card"><h3>Desktop-Maus</h3><p>Läuft kein Spiel, bewegt der rechte Stick die Maus, die Trigger klicken, das Steuerkreuz scrollt.</p></div>
+        <div class="card"><h3>Zweite Ebene, Turbo &amp; Makros</h3><p>Eine Taste halten, und alle anderen bekommen eine zusätzliche Funktion. Turbo und aufgenommene Makros sind für den Einzelspieler gedacht.</p></div>
+        <div class="card"><h3>Controller-Test</h3><p>Misst Stick-Drift und Rundlauf, prüft jede Taste und schlägt die passende Totzone vor.</p></div>
+        <div class="card"><h3>Profile teilen</h3><p>Speichere ein Profil als Datei für Freunde oder starte mit einer Vorlage für Shooter, Rennspiel oder Fußball.</p></div>
       </div>
     </div>
   </section>
@@ -108,6 +111,8 @@
         <figure><img src="../screenshots/tuning.png" width="1920" height="1200" loading="lazy" alt="Seite Sticks und Trigger"><figcaption>Sticks und Trigger mit Live-Kennlinie</figcaption></figure>
         <figure><img src="../screenshots/profiles.png" width="1920" height="1200" loading="lazy" alt="Seite Profile und Spiele"><figcaption>Profile, die mit dem Spiel wechseln</figcaption></figure>
         <figure><img src="../screenshots/controllers.png" width="1920" height="1200" loading="lazy" alt="Seite Controller mit Spielerplätzen und Verbindungsqualität"><figcaption>Spielerplätze und Verbindungsqualität</figcaption></figure>
+        <figure><img src="../screenshots/test.png" width="1920" height="1200" loading="lazy" alt="Seite Controller-Test"><figcaption>Controller-Test für Drift und Rundlauf</figcaption></figure>
+        <figure><img src="../screenshots/settings.png" width="1920" height="1200" loading="lazy" alt="Seite Einstellungen"><figcaption>Einblendungen, Farbthemen und Updates</figcaption></figure>
       </div>
     </div>
   </section>
@@ -140,7 +145,7 @@
       <details><summary>Vibriert der Controller?</summary>
         <p>Per Bluetooth nicht: Dort meldet der G7 Pro keinen Ausgabekanal für seine Motoren, deshalb lehnt Windows jeden Vibrationsbefehl ab. Mit Dongle oder Kabel vibriert er als normaler Xbox-Controller, und PadRelay hält sich heraus.</p></details>
       <details><summary>Geht PadRelay ins Internet?</summary>
-        <p>Nein. Es arbeitet nur auf deinem PC. Der Tastatur-Hook filtert ausschließlich Xbox- und Share-Taste des Controllers.</p></details>
+        <p>Nur wenn du es willst: Schaltest du die tägliche Suche nach neuen Versionen ein oder drückst „Jetzt suchen“, fragt es GitHub nach der neuesten Versionsnummer. Sonst arbeitet es nur auf deinem PC. Der Tastatur-Hook filtert ausschließlich Xbox- und Share-Taste des Controllers.</p></details>
     </div>
   </section>
 </main>
